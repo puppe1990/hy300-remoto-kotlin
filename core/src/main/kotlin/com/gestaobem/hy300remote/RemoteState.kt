@@ -11,6 +11,7 @@ data class RemoteState(
   val screen: ScreenSize = HY300_SCREEN,
   val liveVideo: Boolean = false,
   val previewOn: Boolean = true,
+  val soundOn: Boolean = false,
 ) {
   fun withStatus(
     kind: StatusKind,
@@ -30,6 +31,10 @@ data class RemoteState(
   fun withPreview(on: Boolean): RemoteState = copy(previewOn = on)
 
   fun togglePreview(): RemoteState = copy(previewOn = !previewOn)
+
+  fun withSound(on: Boolean): RemoteState = copy(soundOn = on)
+
+  fun toggleSound(): RemoteState = copy(soundOn = !soundOn)
 
   fun toggleMouse(): RemoteState = copy(mouseOn = !mouseOn)
 

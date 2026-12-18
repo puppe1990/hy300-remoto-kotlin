@@ -39,33 +39,51 @@ class PreviewStreamClient(
   private val baseUrl: String = BRIDGE_LOOPBACK_URL,
   private val transport: StreamTransport,
 ) {
-  fun open(): StreamReply {
-    val reply =
-      try {
-        transport.open(streamUrl(baseUrl))
-      } catch (err: Exception) {
-        throw StreamError("stream: ${err.message ?: err.javaClass.simpleName}", err)
-      }
-    if (reply.status != 200) {
-      val detail =
-        runCatching { reply.body.bufferedReader(Charsets.UTF_8).use { it.readText() } }
-          .getOrNull()
-          ?.trim()
-          .orEmpty()
-      runCatching { reply.body.close() }
-      throw StreamError("stream: HTTP ${reply.status}: ${detail.ifEmpty { "sem corpo" }}")
+  fun open(): StreamReply = openStreamReply(transport, streamUrl(baseUrl), STREAM_HTTP_MIME, "stream")
+}
+
+internal fun openStreamReply(
+  transport: StreamTransport,
+  url: String,
+  expectedMime: String,
+  label: String,
+): StreamReply {
+  val reply =
+    try {
+      transport.open(url)
+    } catch (err: Exception) {
+      throw StreamError("$label: ${err.message ?: err.javaClass.simpleName}", err)
     }
-    val mime =
-      reply.contentType
-        ?.substringBefore(';')
-        ?.trim()
-        ?.lowercase()
-    if (mime != STREAM_HTTP_MIME) {
-      runCatching { reply.body.close() }
-      throw StreamError(
-        "stream: content-type ${JSONObject.quote(reply.contentType ?: "ausente")} não é $STREAM_HTTP_MIME",
-      )
-    }
-    return reply
+  if (reply.status != 200) throw streamHttpError(label, reply)
+  if (mediaType(reply.contentType) != expectedMime.lowercase()) {
+    throw streamMimeError(label, reply, expectedMime)
   }
+  return reply
+}
+
+private fun readErrorDetail(body: InputStream): String =
+  runCatching { body.bufferedReader(Charsets.UTF_8).use { it.readText() } }
+    .getOrNull()
+    ?.trim()
+    .orEmpty()
+
+private fun mediaType(contentType: String?): String? = contentType?.substringBefore(';')?.trim()?.lowercase()
+
+private fun streamHttpError(
+  label: String,
+  reply: StreamReply,
+): StreamError {
+  val detail = readErrorDetail(reply.body)
+  return StreamError("$label: HTTP ${reply.status}: ${detail.ifEmpty { "sem corpo" }}")
+}
+
+private fun streamMimeError(
+  label: String,
+  reply: StreamReply,
+  expectedMime: String,
+): StreamError {
+  runCatching { reply.body.close() }
+  return StreamError(
+    "$label: content-type ${JSONObject.quote(reply.contentType ?: "ausente")} não é $expectedMime",
+  )
 }

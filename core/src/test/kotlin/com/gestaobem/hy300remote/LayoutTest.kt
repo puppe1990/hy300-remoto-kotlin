@@ -27,6 +27,7 @@ class LayoutTest {
       "lamp_on",
       "mouse_toggle",
       "preview_toggle",
+      "sound_toggle",
       "prev",
       "rew",
       "play_pause",
@@ -39,10 +40,10 @@ class LayoutTest {
 
   @Test
   fun portraitLayoutHasAllRemoteControls() {
-    val layout = computeRemoteLayout(411f, 845f)
+    val layout = computeRemoteLayout(411f, 900f)
     assertEquals(expectedIds, layout.buttons.keys)
     assertEquals(0f, layout.maxScroll)
-    assertTrue(layout.contentHeight <= 845f)
+    assertTrue(layout.contentHeight <= 900f)
     assertTrue(layout.preview.width / layout.preview.height in 1.77f..1.78f)
     assertTrue(layout.header.bottom < layout.preview.top)
     assertTrue(layout.preview.bottom < layout.padGroup.top)
@@ -52,7 +53,7 @@ class LayoutTest {
 
   @Test
   fun mediaRowSitsAtTopOfPadCardWithSevenKeys() {
-    val layout = computeRemoteLayout(411f, 845f)
+    val layout = computeRemoteLayout(411f, 900f)
     val ids = listOf("prev", "rew", "play_pause", "ff", "next", "stop", "speed")
     assertTrue(layout.padGroup.top < layout.mediaGroup.top)
     assertTrue(layout.mediaGroup.bottom < layout.button("up")!!.top)
@@ -70,14 +71,16 @@ class LayoutTest {
   }
 
   @Test
-  fun previewToggleRowSitsBetweenScreenAndPointer() {
-    val layout = computeRemoteLayout(411f, 845f)
+  fun toggleRowsSitBetweenScreenAndHostInOrder() {
+    val layout = computeRemoteLayout(411f, 900f)
     assertTrue(layout.screenGroup.bottom < layout.previewGroup.top)
-    assertTrue(layout.previewGroup.bottom < layout.pointerGroup.top)
-    val box = layout.button("preview_toggle")!!
-    assertTrue(box.top >= layout.previewGroup.top && box.bottom <= layout.previewGroup.bottom)
-    assertEquals("preview_toggle", layout.hitButton((box.left + box.right) / 2f, (box.top + box.bottom) / 2f))
+    assertTrue(layout.previewGroup.bottom < layout.soundGroup.top)
+    assertTrue(layout.soundGroup.bottom < layout.pointerGroup.top)
+    val box = layout.button("sound_toggle")!!
+    assertTrue(box.top >= layout.soundGroup.top && box.bottom <= layout.soundGroup.bottom)
+    assertEquals("sound_toggle", layout.hitButton((box.left + box.right) / 2f, (box.top + box.bottom) / 2f))
     assertEquals(0f, layout.maxScroll)
+    assertTrue(computeRemoteLayout(411f, 845f).maxScroll > 0f)
   }
 
   @Test

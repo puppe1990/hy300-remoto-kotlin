@@ -3,8 +3,8 @@
 Native Kotlin Android remote for the HY300 projector. Pure Kotlin `core/` (TDD with JUnit + kotlin-faker)
 
 - Canvas-drawn `app/` UI. No Gradle, AndroidX, Compose, or WebView. The app talks to the local Termux
-  HTTP bridge from `produtos/hy300-remoto` (`http://127.0.0.1:18770`, `POST /invoke/<cmd>` and
-  `GET /stream/preview` H.264).
+  HTTP bridge from `produtos/hy300-remoto` (`http://127.0.0.1:18770`, `POST /invoke/<cmd>`,
+  `GET /stream/preview` H.264 and `GET /stream/audio` PCM mono 48 kHz).
 
 ## Commands
 
@@ -42,9 +42,10 @@ Native Kotlin Android remote for the HY300 projector. Pure Kotlin `core/` (TDD w
 
 - `core/src/main/kotlin/com/gestaobem/hy300remote/`: `Keys.kt`, `RemoteIntent.kt`, `Tap.kt`, `Host.kt`,
   `Volume.kt`, `Brightness.kt`, `Lamp.kt`, `Power.kt`, `Mouse.kt`, `Swipe.kt`, `Preview.kt`,
-  `PreviewStream.kt`, `HttpStreamTransport.kt`, `H264NalSplitter.kt`, `RetryGate.kt`, `RemoteLayout.kt`,
-  `RemoteState.kt`, `BridgeJson.kt`, `BridgeClient.kt`, `HttpBridgeTransport.kt`, `BridgeLaunch.kt`.
-- `core/src/test/kotlin/com/gestaobem/hy300remote/`: 19 JUnit test classes + `TestFaker.kt`.
+  `PreviewStream.kt`, `AudioStream.kt`, `HttpStreamTransport.kt`, `H264NalSplitter.kt`, `RetryGate.kt`,
+  `RemoteLayout.kt`, `RemoteState.kt`, `BridgeJson.kt`, `BridgeClient.kt`, `HttpBridgeTransport.kt`,
+  `BridgeLaunch.kt`.
+- `core/src/test/kotlin/com/gestaobem/hy300remote/`: 20 JUnit test classes + `TestFaker.kt`.
 - `app/src/main/kotlin/com/gestaobem/hy300remoto/kotlin/`:
   - `MainActivity.kt` — lifecycle, boot, command/preview executors, mouse MOVE coalescing (50 ms) and
     volume slider coalescing (50 ms), reconnect on preview failure, bridge auto-start via `RUN_COMMAND`
@@ -53,6 +54,9 @@ Native Kotlin Android remote for the HY300 projector. Pure Kotlin `core/` (TDD w
     `preview_frame` loop (500 ms, `InFlightLock`) and base64 PNG bitmap decode.
   - `PreviewStreamPlayer.kt` — `MediaCodec` H.264 decoder fed by `H264NalSplitter` into the TextureView
     surface; first rendered frame flips `liveVideo`.
+  - `AudioStreamPlayer.kt` — `AudioTrack` (`USAGE_MEDIA`/`CONTENT_TYPE_MUSIC`, `MODE_STREAM`, PCM 16-bit
+    mono 48 kHz) fed by `GET /stream/audio`; closing stops the stream.
+  - `SoundCoordinator.kt` — sound stream lifecycle, 5 s retry gate, error reporting and bridge-ready restart.
   - `BridgeLauncher.kt` — Termux `RUN_COMMAND` intent (`com.termux.app.RunCommandService`, background) and
     `com.termux.permission.RUN_COMMAND` runtime request.
   - `RemoteView.kt` — state, layout, touch/scroll, slider drag, preview tap/mouse gesture, callbacks,
@@ -81,6 +85,12 @@ Native Kotlin Android remote for the HY300 projector. Pure Kotlin `core/` (TDD w
   `state.previewOn`; off stops stream + fallback (encoder `screenrecord` dies on client close), paints
   `preview desligado`, exits mouse gesture and ignores taps on the visor; on resets the stream gate and
   restarts the stream. Other controls/status keep working with the preview off.
+- Sound (`sound_toggle`, "Som do projetor" row between Preview and Toque, green switch, default off) is
+  independent from the preview: flips `state.soundOn`, starts/stops `GET /stream/audio` (PCM mono s16le
+  48 kHz, `audio/L16`, server downmixes `REMOTE_SUBMIX` stereo and injects silence when the projector is
+  quiet) into an `AudioTrack`. First bytes take ~4.5 s (the bridge's `app_process` boot) within the 10 s
+  read timeout; failures show the error status and retry every 5 s, and the stream restarts on resume or
+  when the bridge becomes ready.
 - Player row (top of the pad card, 7 keys): `prev` 88, `rew` 89 (~−10 s in SmartTube), `play_pause` 85,
   `ff` 90 (~+10 s), `next` 87, `stop` 86 (SmartTube exits playback to Casa), `speed` 47 (`KEYCODE_S`:
   SmartTube speed toggle, or opens its speed list when last speed is 1x; SmartTube's S→speed remap is on

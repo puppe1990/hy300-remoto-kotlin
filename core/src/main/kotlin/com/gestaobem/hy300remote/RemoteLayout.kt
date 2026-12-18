@@ -30,6 +30,7 @@ data class RemoteLayout(
   val brightnessGroup: LayoutBox,
   val screenGroup: LayoutBox,
   val previewGroup: LayoutBox,
+  val soundGroup: LayoutBox,
   val pointerGroup: LayoutBox,
   val slider: LayoutBox,
   val hostField: LayoutBox,
@@ -123,7 +124,10 @@ fun computeRemoteLayout(
   val previewRowTop = screenGroup.bottom + PANEL_GAP
   val previewGroup = LayoutBox(innerLeft, previewRowTop, innerRight, previewRowTop + ROW_HEIGHT)
   buttons["preview_toggle"] = LayoutBox(colLeft, previewRowTop, colRight, previewRowTop + ROW_HEIGHT)
-  val pointerTop = previewGroup.bottom + PANEL_GAP
+  val soundTop = previewGroup.bottom + PANEL_GAP
+  val soundGroup = LayoutBox(innerLeft, soundTop, innerRight, soundTop + ROW_HEIGHT)
+  buttons["sound_toggle"] = LayoutBox(colLeft, soundTop, colRight, soundTop + ROW_HEIGHT)
+  val pointerTop = soundGroup.bottom + PANEL_GAP
   val pointerGroup = LayoutBox(innerLeft, pointerTop, innerRight, pointerTop + ROW_HEIGHT)
   buttons["mouse_toggle"] = LayoutBox(colLeft, pointerTop, colRight, pointerTop + ROW_HEIGHT)
   val padGroup = LayoutBox(left, padTop, right, pointerGroup.bottom + PAD_PAD)
@@ -148,6 +152,7 @@ fun computeRemoteLayout(
     brightnessGroup = brightnessGroup,
     screenGroup = screenGroup,
     previewGroup = previewGroup,
+    soundGroup = soundGroup,
     pointerGroup = pointerGroup,
     slider = slider,
     hostField = hostField,
