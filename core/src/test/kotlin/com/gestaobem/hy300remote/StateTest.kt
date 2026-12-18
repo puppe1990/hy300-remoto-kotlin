@@ -21,8 +21,23 @@ class StateTest {
     assertEquals(HY300_SCREEN, state.screen)
     assertEquals("conectando…", state.statusText())
     assertFalse(state.mouseOn)
+    assertFalse(state.soundOn)
     assertFalse(state.liveVideo)
     assertTrue(state.previewOn)
+  }
+
+  @Test
+  fun soundToggleIsIndependentFromPreviewAndDefaultsOff() {
+    val base = RemoteState()
+    val on = base.toggleSound()
+    assertTrue(on.soundOn)
+    assertTrue(on.previewOn)
+    assertTrue(on.togglePreview().soundOn)
+    assertFalse(on.toggleSound().soundOn)
+    val picked = base.withVolume(3).withSound(true)
+    assertTrue(picked.soundOn)
+    assertEquals(3, picked.volume)
+    assertFalse(picked.withSound(false).soundOn)
   }
 
   @Test

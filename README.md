@@ -17,6 +17,9 @@ to the local Termux HTTP bridge (`127.0.0.1:18770`, `POST /invoke/<cmd>`).
 - Preview toggle (`Preview da tela` row, green switch): turns the stream and frame fallback off (shows
   `preview desligado`, stops `screenrecord` on the projector and ignores preview taps) and back on while
   the rest of the controls and status keep working.
+- Projector sound (`Som do projetor` row, green switch, off by default): streams `GET /stream/audio`
+  (PCM mono s16le 48 kHz from the bridge) into an `AudioTrack` (`USAGE_MEDIA`, `MODE_STREAM`). Independent
+  from the preview (keeps playing with the preview off); failures show the error status and retry every 5 s.
 - Player row (top of the pad card): previous, rewind (−10 s), play/pause, fast-forward (+10 s), next,
   stop and `Vel` (`KEYCODE_S`: SmartTube speed toggle, or opens its speed list on first use).
 - Bridge auto-start inside the app: requests Termux `RUN_COMMAND` permission on first launch and, whenever
@@ -38,11 +41,11 @@ to the local Termux HTTP bridge (`127.0.0.1:18770`, `POST /invoke/<cmd>`).
 The `core/` module is pure Kotlin/JVM tested with JUnit 4 and
 [kotlin-faker](https://github.com/serpro69/kotlin-faker) (fixed seeds). Tests port the
 `web/js/*.mjs` goldens (keys, tap, host, volume, brightness, lamp, power, mouse, swipe, preview)
-and add layout, state, bridge JSON/HTTP, client error paths and a local-socket HTTP transport test.
-Tests never talk to the projector or the bridge.
+and add audio stream validation, layout, state, bridge JSON/HTTP, client error paths and a
+local-socket HTTP transport test. Tests never talk to the projector or the bridge.
 
 ```bash
-npm test                 # compiles core + tests and runs 92 JUnit tests
+npm test                 # compiles core + tests and runs 100 JUnit tests
 ./scripts/build-apk.sh   # kotlinc + aapt2 + d8 + apksigner → build/hy300-remoto.apk
 npm run ci               # format:check + lint + test
 ```
@@ -83,7 +86,7 @@ bridge.
 
 - `npm run format:check` — Prettier for Markdown, JSON and YAML (Kotlin/XML/shell are excluded in `.prettierignore`).
 - `npm run lint` — ktlint 1.5 (`ktlint-cli-all.jar` in `.tools/`, 2-space rules from `.editorconfig`).
-- `npm test` — compiles the core and runs the 92 JUnit tests.
+- `npm test` — compiles the core and runs the 100 JUnit tests.
 - Pre-commit (Husky): `.husky/pre-commit` runs lint, format:check and tests; `npm install` installs the hook.
 - GitHub Actions (`.github/workflows/ci.yml`): Node 22 + Java 17 + Kotlin 2.5.0, `npm ci` and the same gate on pushes/PRs to `main`.
 
@@ -102,7 +105,8 @@ core/src/main/kotlin/com/gestaobem/hy300remote/
   Mouse.kt              # MOVE/DOWN/UP tokens, duplicate-move skip
   Swipe.kt              # wheel delta → vertical ADB swipe plan
   Preview.kt            # 500 ms fallback interval, in-flight lock, status copy, data URL
-  PreviewStream.kt      # stream URL/constants, /stream/preview client and metadata
+  PreviewStream.kt      # stream URL/constants, /stream/preview client and shared reply validation
+  AudioStream.kt        # /stream/audio URL/constants (mono 48 kHz s16le) and client
   HttpStreamTransport.kt# loopback GET stream (x-frame dims, abort on close)
   H264NalSplitter.kt    # Annex B chunk splitter that emits complete NAL units
   RetryGate.kt          # 5 s attempt gate for bridge start and stream retries
@@ -113,16 +117,18 @@ core/src/main/kotlin/com/gestaobem/hy300remote/
   HttpBridgeTransport.kt# HttpURLConnection client on loopback (Proxy.NO_PROXY)
   BridgeLaunch.kt       # Termux RUN_COMMAND bridge auto-start command
 core/src/test/kotlin/com/gestaobem/hy300remote/
-  19 *Test.kt classes + TestFaker.kt (kotlin-faker seeds)
+  20 *Test.kt classes + TestFaker.kt (kotlin-faker seeds)
 app/src/main/kotlin/com/gestaobem/hy300remoto/kotlin/
   MainActivity.kt            # lifecycle, boot, executors, mouse/volume coalescing, TextureView + canvas layering
   PreviewCoordinator.kt      # stream lifecycle/retry, live power poll, fallback frame loop and bitmap decode
   PreviewStreamPlayer.kt     # MediaCodec H.264 decoder feeding the TextureView surface
+  AudioStreamPlayer.kt       # AudioTrack PCM mono 48 kHz player fed by GET /stream/audio
+  SoundCoordinator.kt        # sound stream lifecycle, 5 s retry gate and error reporting
   BridgeLauncher.kt          # Termux RUN_COMMAND intent that starts the local bridge
   RemoteView.kt              # state, layout, touch, scroll, slider drag, mouse gesture, preview viewport callback
   RemotePalette.kt           # colors and layout constants
   RemotePainting.kt          # box/text/key/icon-label primitives
-  RemoteIcons.kt             # Canvas icons (arrows, back, home, power, speaker, sun, screen, mouse)
+  RemoteIcons.kt             # Canvas icons (arrows, back, home, power, speaker, sound, sun, screen, mouse)
   RemoteChromePainting.kt    # header, background hole, preview fallback bitmap, host row, hint
   RemoteControlsPainting.kt  # pad card, D-pad, transport, volume/brightness/screen/pointer
   HostDialog.kt              # host editor dialog with validation error

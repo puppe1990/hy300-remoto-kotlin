@@ -13,6 +13,7 @@ import android.view.View
 import android.view.ViewOutlineProvider
 import android.view.WindowManager
 import android.widget.FrameLayout
+import com.gestaobem.hy300remote.AudioStreamClient
 import com.gestaobem.hy300remote.BRIDGE_LOOPBACK_URL
 import com.gestaobem.hy300remote.BRIDGE_START_RETRY_MS
 import com.gestaobem.hy300remote.BridgeClient
@@ -44,8 +45,11 @@ class MainActivity : Activity() {
   private lateinit var view: RemoteView
   private lateinit var previewVideo: TextureView
   private lateinit var preview: PreviewCoordinator
+  private lateinit var sound: SoundCoordinator
   private val bridge = BridgeClient(BRIDGE_LOOPBACK_URL, HttpBridgeTransport())
-  private val streamClient = PreviewStreamClient(BRIDGE_LOOPBACK_URL, HttpStreamTransport())
+  private val streamTransport = HttpStreamTransport()
+  private val streamClient = PreviewStreamClient(BRIDGE_LOOPBACK_URL, streamTransport)
+  private val audioClient = AudioStreamClient(BRIDGE_LOOPBACK_URL, streamTransport)
   private val bridgeLauncher = BridgeLauncher(this)
   private val startGate = RetryGate(BRIDGE_START_RETRY_MS)
   private val commandExecutor = Executors.newSingleThreadExecutor()
@@ -93,6 +97,13 @@ class MainActivity : Activity() {
         mutate = ::mutate,
         onBitmap = { bitmap -> view.previewBitmap = bitmap },
         onBridgeTrouble = ::handleBridgeTrouble,
+      )
+    sound =
+      SoundCoordinator(
+        streamClient = audioClient,
+        mainHandler = mainHandler,
+        isSoundOn = { state.soundOn },
+        onError = ::postError,
       )
     val root = FrameLayout(this).apply { setBackgroundColor(BG) }
     root.addView(previewVideo, FrameLayout.LayoutParams(1, 1))
@@ -171,15 +182,18 @@ class MainActivity : Activity() {
   override fun onResume() {
     super.onResume()
     preview.onResume()
+    sound.onResume()
   }
 
   override fun onPause() {
+    sound.onPause()
     preview.onPause()
     super.onPause()
   }
 
   override fun onDestroy() {
     mainHandler.removeCallbacksAndMessages(null)
+    sound.onPause()
     preview.onPause()
     commandExecutor.shutdownNow()
     previewExecutor.shutdownNow()
@@ -204,7 +218,10 @@ class MainActivity : Activity() {
             mutate { it.withVolume(volume) }
           }
         }
-        mainHandler.post { preview.onBridgeReady() }
+        mainHandler.post {
+          preview.onBridgeReady()
+          sound.onBridgeReady()
+        }
       } catch (err: Exception) {
         postError(err)
       } finally {
@@ -226,6 +243,7 @@ class MainActivity : Activity() {
           discoveryInFlight = false
           mutate { it.withHost(host).withStatus(StatusKind.CONNECTING) }
           preview.onBridgeReady()
+          sound.onBridgeReady()
         }
       } catch (err: Exception) {
         mainHandler.post {
@@ -252,6 +270,7 @@ class MainActivity : Activity() {
     when (id) {
       "mouse_toggle" -> mutate { it.toggleMouse() }
       "preview_toggle" -> togglePreview()
+      "sound_toggle" -> toggleSound()
       "save" -> openHostDialog()
       else -> dispatchIntent(intentForPad(id) ?: return)
     }
@@ -260,6 +279,11 @@ class MainActivity : Activity() {
   private fun togglePreview() {
     mutate { it.togglePreview() }
     if (state.previewOn) preview.onPreviewEnabled() else preview.onPreviewDisabled()
+  }
+
+  private fun toggleSound() {
+    mutate { it.toggleSound() }
+    if (state.soundOn) sound.onSoundEnabled() else sound.onSoundDisabled()
   }
 
   private fun dispatchIntent(intent: RemoteIntent) {

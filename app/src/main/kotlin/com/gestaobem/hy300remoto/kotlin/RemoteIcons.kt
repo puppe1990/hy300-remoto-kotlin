@@ -15,6 +15,7 @@ internal enum class RemoteIcon {
   VOL_DOWN,
   VOL_UP,
   MUTE,
+  SOUND,
   SUN,
   SCREEN,
   MOUSE,
@@ -70,7 +71,8 @@ internal fun RemoteView.drawRemoteIcon(
     RemoteIcon.BACK -> drawBack(canvas, m, color)
     RemoteIcon.HOME -> drawHome(canvas, m, color)
     RemoteIcon.POWER -> drawPower(canvas, m, color)
-    RemoteIcon.VOL_DOWN, RemoteIcon.VOL_UP, RemoteIcon.MUTE -> drawSpeaker(canvas, m, color, icon)
+    RemoteIcon.VOL_DOWN, RemoteIcon.VOL_UP, RemoteIcon.MUTE, RemoteIcon.SOUND ->
+      drawSpeaker(canvas, m, color, icon)
     RemoteIcon.SUN -> drawSun(canvas, m, color)
     RemoteIcon.SCREEN -> drawScreen(canvas, m, color)
     RemoteIcon.MOUSE -> drawMouse(canvas, m, color)
@@ -147,15 +149,41 @@ private fun RemoteView.drawSpeaker(
   drawSingleLineIcon(canvas, speaker, color, m.strokeWidth)
   when (icon) {
     RemoteIcon.VOL_DOWN -> line(canvas, m, color, 15f to 12f, 19f to 12f)
-    RemoteIcon.VOL_UP -> {
-      line(canvas, m, color, 15f to 12f, 19f to 12f)
-      line(canvas, m, color, 17f to 10f, 17f to 14f)
-    }
-    else -> {
-      line(canvas, m, color, 15.5f to 9.5f, 19.5f to 14.5f)
-      line(canvas, m, color, 19.5f to 9.5f, 15.5f to 14.5f)
-    }
+    RemoteIcon.VOL_UP -> drawVolumePlus(canvas, m, color)
+    RemoteIcon.SOUND -> drawSpeakerWaves(canvas, m, color)
+    else -> drawMuteCross(canvas, m, color)
   }
+}
+
+private fun RemoteView.drawVolumePlus(
+  canvas: Canvas,
+  m: IconMapper,
+  color: Int,
+) {
+  line(canvas, m, color, 15f to 12f, 19f to 12f)
+  line(canvas, m, color, 17f to 10f, 17f to 14f)
+}
+
+private fun RemoteView.drawMuteCross(
+  canvas: Canvas,
+  m: IconMapper,
+  color: Int,
+) {
+  line(canvas, m, color, 15.5f to 9.5f, 19.5f to 14.5f)
+  line(canvas, m, color, 19.5f to 9.5f, 15.5f to 14.5f)
+}
+
+private fun RemoteView.drawSpeakerWaves(
+  canvas: Canvas,
+  m: IconMapper,
+  color: Int,
+) {
+  strokePaint.color = color
+  strokePaint.strokeWidth = m.strokeWidth
+  val near = RectF(m.x(13.5f), m.y(8f), m.x(19.5f), m.y(16f))
+  val far = RectF(m.x(13.5f), m.y(4.5f), m.x(23.5f), m.y(19.5f))
+  canvas.drawArc(near, -50f, 100f, false, strokePaint)
+  canvas.drawArc(far, -50f, 100f, false, strokePaint)
 }
 
 private fun RemoteView.drawSun(
