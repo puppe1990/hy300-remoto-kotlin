@@ -21,6 +21,15 @@ class IntentTest {
   }
 
   @Test
+  fun playerKeysUseMediaKeycodes() {
+    assertEquals(RemoteIntent.Key(85), intentForPad("play_pause"))
+    assertEquals(RemoteIntent.Key(86), intentForPad("stop"))
+    assertEquals(RemoteIntent.Key(87), intentForPad("next"))
+    assertEquals(RemoteIntent.Key(88), intentForPad("prev"))
+    assertEquals(RemoteIntent.Key(47), intentForPad("speed"))
+  }
+
+  @Test
   fun homePowerVolumeBrightnessAndLampUseTheirOwnCommands() {
     assertEquals(RemoteIntent.Home, intentForPad("home"))
     assertEquals(RemoteIntent.TogglePower, intentForPad("power"))

@@ -19,6 +19,13 @@ internal enum class RemoteIcon {
   SCREEN,
   MOUSE,
   EYE,
+  PREVIOUS,
+  REWIND,
+  PLAY_PAUSE,
+  FAST_FORWARD,
+  NEXT,
+  STOP,
+  SPEED,
 }
 
 private class IconMapper(
@@ -68,6 +75,13 @@ internal fun RemoteView.drawRemoteIcon(
     RemoteIcon.SCREEN -> drawScreen(canvas, m, color)
     RemoteIcon.MOUSE -> drawMouse(canvas, m, color)
     RemoteIcon.EYE -> drawEye(canvas, m, color)
+    RemoteIcon.PREVIOUS -> drawPrevious(canvas, m, color)
+    RemoteIcon.REWIND -> drawRewind(canvas, m, color)
+    RemoteIcon.PLAY_PAUSE -> drawPlayPause(canvas, m, color)
+    RemoteIcon.FAST_FORWARD -> drawFastForward(canvas, m, color)
+    RemoteIcon.NEXT -> drawNext(canvas, m, color)
+    RemoteIcon.STOP -> drawStop(canvas, m, color)
+    RemoteIcon.SPEED -> drawSpeed(canvas, m, color)
   }
 }
 
@@ -206,4 +220,76 @@ private fun RemoteView.drawEye(
   strokePaint.color = color
   strokePaint.strokeWidth = m.strokeWidth
   canvas.drawCircle(m.x(12f), m.y(12f), 3f * m.scale, strokePaint)
+}
+
+private fun RemoteView.drawPrevious(
+  canvas: Canvas,
+  m: IconMapper,
+  color: Int,
+) {
+  line(canvas, m, color, 6f to 6f, 6f to 18f)
+  val triangle = m.path(18f to 6f, 10f to 12f, 18f to 18f, close = true)
+  drawSingleLineIcon(canvas, triangle, color, m.strokeWidth)
+}
+
+private fun RemoteView.drawNext(
+  canvas: Canvas,
+  m: IconMapper,
+  color: Int,
+) {
+  val triangle = m.path(6f to 6f, 14f to 12f, 6f to 18f, close = true)
+  drawSingleLineIcon(canvas, triangle, color, m.strokeWidth)
+  line(canvas, m, color, 18f to 6f, 18f to 18f)
+}
+
+private fun RemoteView.drawRewind(
+  canvas: Canvas,
+  m: IconMapper,
+  color: Int,
+) {
+  line(canvas, m, color, 11f to 6f, 6f to 12f, 11f to 18f)
+  line(canvas, m, color, 18f to 6f, 13f to 12f, 18f to 18f)
+}
+
+private fun RemoteView.drawFastForward(
+  canvas: Canvas,
+  m: IconMapper,
+  color: Int,
+) {
+  line(canvas, m, color, 6f to 6f, 11f to 12f, 6f to 18f)
+  line(canvas, m, color, 13f to 6f, 18f to 12f, 13f to 18f)
+}
+
+private fun RemoteView.drawPlayPause(
+  canvas: Canvas,
+  m: IconMapper,
+  color: Int,
+) {
+  val triangle = m.path(5f to 4.5f, 13f to 12f, 5f to 19.5f, close = true)
+  drawSingleLineIcon(canvas, triangle, color, m.strokeWidth)
+  line(canvas, m, color, 16f to 6f, 16f to 18f)
+  line(canvas, m, color, 19.5f to 6f, 19.5f to 18f)
+}
+
+private fun RemoteView.drawStop(
+  canvas: Canvas,
+  m: IconMapper,
+  color: Int,
+) {
+  val square = m.path(6f to 6f, 18f to 6f, 18f to 18f, 6f to 18f, close = true)
+  drawSingleLineIcon(canvas, square, color, m.strokeWidth)
+}
+
+private fun RemoteView.drawSpeed(
+  canvas: Canvas,
+  m: IconMapper,
+  color: Int,
+) {
+  strokePaint.color = color
+  strokePaint.strokeWidth = m.strokeWidth
+  val gauge = RectF(m.x(4f), m.y(7f), m.x(20f), m.y(23f))
+  canvas.drawArc(gauge, 195f, 150f, false, strokePaint)
+  line(canvas, m, color, 12f to 15f, 16f to 9.5f)
+  fillPaint.color = color
+  canvas.drawCircle(m.x(12f), m.y(15f), 1.5f * m.scale, fillPaint)
 }

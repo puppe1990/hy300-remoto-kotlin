@@ -17,6 +17,8 @@ to the local Termux HTTP bridge (`127.0.0.1:18770`, `POST /invoke/<cmd>`).
 - Preview toggle (`Preview da tela` row, green switch): turns the stream and frame fallback off (shows
   `preview desligado`, stops `screenrecord` on the projector and ignores preview taps) and back on while
   the rest of the controls and status keep working.
+- Player row (top of the pad card): previous, rewind (−10 s), play/pause, fast-forward (+10 s), next,
+  stop and `Vel` (`KEYCODE_S`: SmartTube speed toggle, or opens its speed list on first use).
 - Bridge auto-start inside the app: requests Termux `RUN_COMMAND` permission on first launch and, whenever
   the loopback bridge is unreachable, sends `com.termux.RUN_COMMAND` to `RunCommandService` (background,
   idempotent health check, `setsid node …` in `../hy300-remoto`) with a 5 s retry gate. No shell script needed.
@@ -40,7 +42,7 @@ and add layout, state, bridge JSON/HTTP, client error paths and a local-socket H
 Tests never talk to the projector or the bridge.
 
 ```bash
-npm test                 # compiles core + tests and runs 90 JUnit tests
+npm test                 # compiles core + tests and runs 92 JUnit tests
 ./scripts/build-apk.sh   # kotlinc + aapt2 + d8 + apksigner → build/hy300-remoto.apk
 npm run ci               # format:check + lint + test
 ```
@@ -81,7 +83,7 @@ bridge.
 
 - `npm run format:check` — Prettier for Markdown, JSON and YAML (Kotlin/XML/shell are excluded in `.prettierignore`).
 - `npm run lint` — ktlint 1.5 (`ktlint-cli-all.jar` in `.tools/`, 2-space rules from `.editorconfig`).
-- `npm test` — compiles the core and runs the 90 JUnit tests.
+- `npm test` — compiles the core and runs the 92 JUnit tests.
 - Pre-commit (Husky): `.husky/pre-commit` runs lint, format:check and tests; `npm install` installs the hook.
 - GitHub Actions (`.github/workflows/ci.yml`): Node 22 + Java 17 + Kotlin 2.5.0, `npm ci` and the same gate on pushes/PRs to `main`.
 
@@ -90,7 +92,7 @@ bridge.
 ```
 core/src/main/kotlin/com/gestaobem/hy300remote/
   Keys.kt               # pad ids → AOSP keycodes and event codes
-  RemoteIntent.kt       # pad id → Key/Home/VolumeAdj/BrightnessDelta/Lamp/TogglePower
+  RemoteIntent.kt       # pad id → Key/Home/VolumeAdj/BrightnessDelta/Lamp/TogglePower + player keys
   Tap.kt                # preview contain map → projector pixel (1280×720)
   Host.kt               # host:porta validation with Portuguese errors
   Volume.kt             # STREAM_MUSIC 0–15, stdout parse, slider mapping

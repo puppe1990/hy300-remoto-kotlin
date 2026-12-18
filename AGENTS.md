@@ -81,6 +81,11 @@ Native Kotlin Android remote for the HY300 projector. Pure Kotlin `core/` (TDD w
   `state.previewOn`; off stops stream + fallback (encoder `screenrecord` dies on client close), paints
   `preview desligado`, exits mouse gesture and ignores taps on the visor; on resets the stream gate and
   restarts the stream. Other controls/status keep working with the preview off.
+- Player row (top of the pad card, 7 keys): `prev` 88, `rew` 89 (~−10 s in SmartTube), `play_pause` 85,
+  `ff` 90 (~+10 s), `next` 87, `stop` 86 (SmartTube exits playback to Casa), `speed` 47 (`KEYCODE_S`:
+  SmartTube speed toggle, or opens its speed list when last speed is 1x; SmartTube's S→speed remap is on
+  by default). All go through `send_key`; `cmd media_session dispatch` fails on this Android 12 build
+  (`packageName may not be empty`), so keep `input keyevent`.
 - Auto-discovery: boot calls `discover_host` (bridge tries the saved host first, then scans the local /24 on
   port 3268 and verifies `ro.product.model == rk3326_sgo`); the found host is saved to `host.json` and
   returned. Restart the bridge to load `scripts/remoto-web/discover.mjs` from `../hy300-remoto`.

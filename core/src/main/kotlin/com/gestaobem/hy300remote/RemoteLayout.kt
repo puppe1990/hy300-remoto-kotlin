@@ -25,6 +25,7 @@ data class RemoteLayout(
   val header: LayoutBox,
   val preview: LayoutBox,
   val padGroup: LayoutBox,
+  val mediaGroup: LayoutBox,
   val volumeGroup: LayoutBox,
   val brightnessGroup: LayoutBox,
   val screenGroup: LayoutBox,
@@ -62,7 +63,9 @@ private const val MAX_CONTENT_WIDTH = 620f
 private const val PAD_PAD = 10f
 private const val DPAD_SIZE = 148f
 private const val DPAD_GAP = 5f
-private const val PANEL_GAP = 8f
+private const val PANEL_GAP = 6f
+private const val MEDIA_GAP = 4f
+private val MEDIA_BUTTON_IDS = listOf("prev", "rew", "play_pause", "ff", "next", "stop", "speed")
 private const val ROW_HEIGHT = 40f
 private const val LABEL_WIDTH = 54f
 private const val LABEL_GAP = 10f
@@ -86,7 +89,10 @@ fun computeRemoteLayout(
   val colRight = innerRight
   val colW = colRight - colLeft
   val buttons = LinkedHashMap<String, LayoutBox>()
-  val dpadTop = padTop + PAD_PAD
+  val mediaTop = padTop + PAD_PAD
+  val mediaGroup = LayoutBox(innerLeft, mediaTop, innerRight, mediaTop + ROW_HEIGHT)
+  layoutMedia(buttons, innerLeft, innerRight, mediaTop)
+  val dpadTop = mediaGroup.bottom + PANEL_GAP
   layoutDpad(buttons, innerLeft, dpadTop, innerRight)
   val padRowBottom = dpadTop + DPAD_SIZE
   val volumeGroup = layoutVolume(buttons, innerLeft, innerRight, colLeft, colRight, colW, padRowBottom + PANEL_GAP)
@@ -137,6 +143,7 @@ fun computeRemoteLayout(
     header = header,
     preview = preview,
     padGroup = padGroup,
+    mediaGroup = mediaGroup,
     volumeGroup = volumeGroup,
     brightnessGroup = brightnessGroup,
     screenGroup = screenGroup,
@@ -147,6 +154,20 @@ fun computeRemoteLayout(
     hint = hint,
     buttons = buttons,
   )
+}
+
+private fun layoutMedia(
+  buttons: MutableMap<String, LayoutBox>,
+  innerLeft: Float,
+  innerRight: Float,
+  top: Float,
+) {
+  val count = MEDIA_BUTTON_IDS.size
+  val keyW = (innerRight - innerLeft - MEDIA_GAP * (count - 1)) / count
+  MEDIA_BUTTON_IDS.forEachIndexed { index, id ->
+    val left = innerLeft + index * (keyW + MEDIA_GAP)
+    buttons[id] = LayoutBox(left, top, left + keyW, top + ROW_HEIGHT)
+  }
 }
 
 private fun layoutDpad(

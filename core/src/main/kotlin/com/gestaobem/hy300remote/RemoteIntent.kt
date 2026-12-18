@@ -30,6 +30,11 @@ fun intentForPad(id: String?): RemoteIntent? {
     "vol_up", "vol_down" -> volumeAdjFromPad(id)?.let { RemoteIntent.VolumeAdj(it) }
     "bright_up", "bright_down" -> brightnessDeltaFromPad(id)?.let { RemoteIntent.BrightnessDelta(it) }
     "lamp_on", "lamp_off" -> lampOnFromPad(id)?.let { RemoteIntent.Lamp(it) }
+    "play_pause" -> RemoteIntent.Key(85)
+    "stop" -> RemoteIntent.Key(86)
+    "next" -> RemoteIntent.Key(87)
+    "prev" -> RemoteIntent.Key(88)
+    "speed" -> RemoteIntent.Key(47)
     else -> Keys.keycode(id)?.let { RemoteIntent.Key(it) }
   }
 }

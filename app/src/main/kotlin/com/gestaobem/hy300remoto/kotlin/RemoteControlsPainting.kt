@@ -14,6 +14,7 @@ internal fun RemoteView.drawPadCard(
   state: RemoteState,
 ) {
   drawBox(canvas, layout.padGroup, 16f, SURFACE, LINE)
+  drawMedia(canvas, layout)
   drawDpad(canvas, layout)
   drawTransport(canvas, layout)
   drawVolume(canvas, layout, state)
@@ -21,6 +22,19 @@ internal fun RemoteView.drawPadCard(
   drawScreen(canvas, layout)
   drawPreviewToggle(canvas, layout, state)
   drawPointer(canvas, layout, state)
+}
+
+private fun RemoteView.drawMedia(
+  canvas: Canvas,
+  layout: RemoteLayout,
+) {
+  iconKey(canvas, layout.button("prev")!!, "prev", RemoteIcon.PREVIOUS, 18f)
+  iconKey(canvas, layout.button("rew")!!, "rew", RemoteIcon.REWIND, 18f)
+  iconKey(canvas, layout.button("play_pause")!!, "play_pause", RemoteIcon.PLAY_PAUSE, 18f)
+  iconKey(canvas, layout.button("ff")!!, "ff", RemoteIcon.FAST_FORWARD, 18f)
+  iconKey(canvas, layout.button("next")!!, "next", RemoteIcon.NEXT, 18f)
+  iconKey(canvas, layout.button("stop")!!, "stop", RemoteIcon.STOP, 18f)
+  drawIconLabelButton(canvas, layout.button("speed")!!, "speed", "Vel", RemoteIcon.SPEED, fontSize = 10f)
 }
 
 private fun RemoteView.drawDpad(
@@ -44,9 +58,10 @@ private fun RemoteView.iconKey(
   box: LayoutBox,
   id: String,
   icon: RemoteIcon,
+  iconSize: Float = 20f,
 ) {
   drawKey(canvas, box, id, radius = 12f)
-  drawRemoteIcon(canvas, icon, (box.left + box.right) / 2f, (box.top + box.bottom) / 2f, 20f, INK)
+  drawRemoteIcon(canvas, icon, (box.left + box.right) / 2f, (box.top + box.bottom) / 2f, iconSize, INK)
 }
 
 private fun RemoteView.drawTransport(

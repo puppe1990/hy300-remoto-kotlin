@@ -27,6 +27,13 @@ class LayoutTest {
       "lamp_on",
       "mouse_toggle",
       "preview_toggle",
+      "prev",
+      "rew",
+      "play_pause",
+      "ff",
+      "next",
+      "stop",
+      "speed",
       "save",
     )
 
@@ -41,6 +48,25 @@ class LayoutTest {
     assertTrue(layout.preview.bottom < layout.padGroup.top)
     assertTrue(layout.padGroup.bottom < layout.hostField.top)
     assertTrue(layout.hostField.bottom < layout.hint.top)
+  }
+
+  @Test
+  fun mediaRowSitsAtTopOfPadCardWithSevenKeys() {
+    val layout = computeRemoteLayout(411f, 845f)
+    val ids = listOf("prev", "rew", "play_pause", "ff", "next", "stop", "speed")
+    assertTrue(layout.padGroup.top < layout.mediaGroup.top)
+    assertTrue(layout.mediaGroup.bottom < layout.button("up")!!.top)
+    assertTrue(layout.mediaGroup.height <= 40f)
+    var previousRight = layout.mediaGroup.left
+    for (id in ids) {
+      val box = layout.button(id)!!
+      assertTrue("$id fora da media row", box.left >= layout.mediaGroup.left && box.right <= layout.mediaGroup.right)
+      assertTrue(box.top >= layout.mediaGroup.top && box.bottom <= layout.mediaGroup.bottom)
+      assertTrue("$id sobreposto", box.left >= previousRight)
+      previousRight = box.right
+      assertEquals(id, layout.hitButton((box.left + box.right) / 2f, (box.top + box.bottom) / 2f))
+    }
+    assertEquals(0f, layout.maxScroll)
   }
 
   @Test
