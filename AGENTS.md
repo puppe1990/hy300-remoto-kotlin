@@ -41,15 +41,19 @@ Native Kotlin Android remote for the HY300 projector. Pure Kotlin `core/` (TDD w
 
 - `core/src/main/kotlin/com/gestaobem/hy300remote/`: `Keys.kt`, `RemoteIntent.kt`, `Tap.kt`, `Host.kt`,
   `Volume.kt`, `Brightness.kt`, `Lamp.kt`, `Power.kt`, `Mouse.kt`, `Swipe.kt`, `Preview.kt`, `RemoteLayout.kt`,
-  `RemoteState.kt`, `BridgeJson.kt`, `BridgeClient.kt`, `HttpBridgeTransport.kt`.
-- `core/src/test/kotlin/com/gestaobem/hy300remote/`: 15 JUnit test classes + `TestFaker.kt`.
+  `RemoteState.kt`, `BridgeJson.kt`, `BridgeClient.kt`, `HttpBridgeTransport.kt`, `BridgeLaunch.kt`.
+- `core/src/test/kotlin/com/gestaobem/hy300remote/`: 16 JUnit test classes + `TestFaker.kt`.
 - `app/src/main/kotlin/com/gestaobem/hy300remoto/kotlin/`:
   - `MainActivity.kt` — lifecycle, boot, preview loop (500 ms, `InFlightLock`), command/preview executors,
-    mouse MOVE coalescing (50 ms) and volume slider coalescing (50 ms), reconnect on preview failure.
+    mouse MOVE coalescing (50 ms) and volume slider coalescing (50 ms), reconnect on preview failure,
+    bridge auto-start via `RUN_COMMAND` on failure (5 s `BridgeStartGate`).
+  - `BridgeLauncher.kt` — Termux `RUN_COMMAND` intent (`com.termux.app.RunCommandService`, background) and
+    `com.termux.permission.RUN_COMMAND` runtime request.
   - `RemoteView.kt` — state, layout, touch/scroll, slider drag, preview tap/mouse gesture, callbacks.
   - `RemotePalette.kt`, `RemotePainting.kt`, `RemoteIcons.kt`, `RemoteChromePainting.kt`,
     `RemoteControlsPainting.kt`, `HostDialog.kt` — Canvas renderers and host editor.
-- Centralize colors in `RemotePalette.kt`; bridge URL constant in `MainActivity.kt` (`BRIDGE_BASE_URL`).
+- Centralize colors in `RemotePalette.kt`; bridge URL/port constant in core `BridgeLaunch.kt`
+  (`BRIDGE_LOOPBACK_URL`, `BRIDGE_PORT`).
 
 ## HY300 caveats (server side lives in `hy300-remoto`)
 
@@ -66,7 +70,11 @@ Native Kotlin Android remote for the HY300 projector. Pure Kotlin `core/` (TDD w
 - Mouse mode is session-only (not persisted); Esc is not available on phone; leaving mouse mode sends the held UP.
 - Host validation is `host:porta` with port 1–65535; `set_host` persists through the bridge (`host.json`).
 - Loopback HTTP uses `Proxy.NO_PROXY` and the manifest sets `usesCleartextTraffic="true"`.
-- Bridge URL is `http://127.0.0.1:18770` (same phone as Termux). Start the bridge with
-  `node scripts/remoto-web/start.mjs --bind 127.0.0.1 --port 18770` from `../hy300-remoto`.
+- Bridge URL is `http://127.0.0.1:18770` (same phone as Termux). The app starts the bridge itself: when a
+  command/preview fails it requests `com.termux.permission.RUN_COMMAND` (runtime dialog) and sends
+  `com.termux.RUN_COMMAND` to `com.termux.app.RunCommandService` with `BACKGROUND=true`, workdir
+  `HY300_REMOTO_WORKDIR` (`../hy300-remoto`), bash `-c` running an idempotent curl health check and
+  `setsid node scripts/remoto-web/start.mjs --bind 127.0.0.1 --port 18770`. Retry gate is 5 s; no runit
+  service or boot script is needed.
 - Package `com.gestaobem.hy300remoto.kotlin` is installed side by side with the old WebView
   `com.gestaobem.hy300remoto`; the old watcher only watches the old package.

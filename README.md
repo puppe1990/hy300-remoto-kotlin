@@ -11,6 +11,9 @@ to the local Termux HTTP bridge (`127.0.0.1:18770`, `POST /invoke/<cmd>`).
 
 - Live 16:9 preview (2 fps, screencap every 500 ms) with power state in the status pill
   (`conectando…`, `ligado`, `desligado`, `sem conexão`, `falhou: …`).
+- Bridge auto-start inside the app: requests Termux `RUN_COMMAND` permission on first launch and, whenever
+  the loopback bridge is unreachable, sends `com.termux.RUN_COMMAND` to `RunCommandService` (background,
+  idempotent health check, `setsid node …` in `../hy300-remoto`) with a 5 s retry gate. No shell script needed.
 - Automatic projector discovery on boot (`discover_host`): the bridge tries the saved host first, then
   scans the local /24 on ADB port 3268 and confirms `ro.product.model == rk3326_sgo`, saving the new host
   in `host.json`; preview failures re-run discovery (5 s throttle). No manual IP needed.
@@ -31,7 +34,7 @@ and add layout, state, bridge JSON/HTTP, client error paths and a local-socket H
 Tests never talk to the projector or the bridge.
 
 ```bash
-npm test                 # compiles core + tests and runs 69 JUnit tests
+npm test                 # compiles core + tests and runs 72 JUnit tests
 ./scripts/build-apk.sh   # kotlinc + aapt2 + d8 + apksigner → build/hy300-remoto.apk
 npm run ci               # format:check + lint + test
 ```
@@ -72,7 +75,7 @@ bridge.
 
 - `npm run format:check` — Prettier for Markdown, JSON and YAML (Kotlin/XML/shell are excluded in `.prettierignore`).
 - `npm run lint` — ktlint 1.5 (`ktlint-cli-all.jar` in `.tools/`, 2-space rules from `.editorconfig`).
-- `npm test` — compiles the core and runs the 69 JUnit tests.
+- `npm test` — compiles the core and runs the 72 JUnit tests.
 - Pre-commit (Husky): `.husky/pre-commit` runs lint, format:check and tests; `npm install` installs the hook.
 - GitHub Actions (`.github/workflows/ci.yml`): Node 22 + Java 17 + Kotlin 2.5.0, `npm ci` and the same gate on pushes/PRs to `main`.
 
@@ -96,10 +99,12 @@ core/src/main/kotlin/com/gestaobem/hy300remote/
   BridgeJson.kt         # invoke URL/body encoders and response parsers
   BridgeClient.kt       # typed bridge contract (get_host, send_key, preview_frame, …)
   HttpBridgeTransport.kt# HttpURLConnection client on loopback (Proxy.NO_PROXY)
+  BridgeLaunch.kt       # Termux RUN_COMMAND bridge auto-start command and 5 s start gate
 core/src/test/kotlin/com/gestaobem/hy300remote/
-  15 *Test.kt classes + TestFaker.kt (kotlin-faker seeds)
+  16 *Test.kt classes + TestFaker.kt (kotlin-faker seeds)
 app/src/main/kotlin/com/gestaobem/hy300remoto/kotlin/
   MainActivity.kt            # lifecycle, boot, preview loop, executors, mouse/volume coalescing
+  BridgeLauncher.kt          # Termux RUN_COMMAND intent that starts the local bridge
   RemoteView.kt              # state, layout, touch, scroll, slider drag, mouse gesture
   RemotePalette.kt           # colors and layout constants
   RemotePainting.kt          # box/text/key/icon-label primitives
