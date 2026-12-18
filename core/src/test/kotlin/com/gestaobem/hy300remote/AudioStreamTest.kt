@@ -44,7 +44,7 @@ class AudioStreamTest {
     assertEquals("/stream/audio", AUDIO_PATH)
     assertEquals("audio/L16", AUDIO_HTTP_MIME)
     assertEquals(48_000, AUDIO_RATE)
-    assertEquals(1, AUDIO_CHANNELS)
+    assertEquals(2, AUDIO_CHANNELS)
     assertEquals("s16le", AUDIO_ENCODING)
     assertEquals("http://127.0.0.1:18770/stream/audio", audioStreamUrl())
     assertEquals("http://10.0.0.2:9000/stream/audio", audioStreamUrl("http://10.0.0.2:9000/"))
@@ -55,13 +55,13 @@ class AudioStreamTest {
     val transport = FakeStreamTransport()
     val pcm = ByteArray(faker.random.nextInt(16..64)) { faker.random.nextInt(0..255).toByte() }
     transport.responder = {
-      StreamReply(200, "audio/L16; rate=48000; channels=1", 0, 0, ByteArrayInputStream(pcm))
+      StreamReply(200, "audio/L16; rate=48000; channels=2", 0, 0, ByteArrayInputStream(pcm))
     }
     val client = AudioStreamClient("http://127.0.0.1:18770", transport)
     val reply = client.open()
     assertEquals(listOf("http://127.0.0.1:18770/stream/audio"), transport.urls)
     assertEquals(200, reply.status)
-    assertEquals("audio/L16; rate=48000; channels=1", reply.contentType)
+    assertEquals("audio/L16; rate=48000; channels=2", reply.contentType)
     assertTrue(pcm.contentEquals(reply.body.readBytes()))
   }
 
@@ -69,10 +69,10 @@ class AudioStreamTest {
   fun clientAcceptsContentTypeParametersCaseInsensitive() {
     val transport = FakeStreamTransport()
     transport.responder = {
-      StreamReply(200, "audio/l16; rate=48000; channels=1", 0, 0, ByteArrayInputStream(ByteArray(0)))
+      StreamReply(200, "audio/l16; rate=48000; channels=2", 0, 0, ByteArrayInputStream(ByteArray(0)))
     }
     val reply = AudioStreamClient("http://127.0.0.1:18770", transport).open()
-    assertEquals("audio/l16; rate=48000; channels=1", reply.contentType)
+    assertEquals("audio/l16; rate=48000; channels=2", reply.contentType)
   }
 
   @Test

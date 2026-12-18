@@ -18,7 +18,7 @@ to the local Termux HTTP bridge (`127.0.0.1:18770`, `POST /invoke/<cmd>`).
   `preview desligado`, stops `screenrecord` on the projector and ignores preview taps) and back on while
   the rest of the controls and status keep working.
 - Projector sound (`Som do projetor` row, green switch, off by default): streams `GET /stream/audio`
-  (PCM mono s16le 48 kHz from the bridge) into an `AudioTrack` (`USAGE_MEDIA`, `MODE_STREAM`). Independent
+  (PCM stereo s16le 48 kHz from the bridge) into an `AudioTrack` (`USAGE_MEDIA`, `MODE_STREAM`). Independent
   from the preview (keeps playing with the preview off); failures show the error status and retry every 5 s.
 - Player row (top of the pad card): previous, rewind (−10 s), play/pause, fast-forward (+10 s), next,
   stop and `Vel` (`KEYCODE_S`: SmartTube speed toggle, or opens its speed list on first use).
@@ -106,7 +106,7 @@ core/src/main/kotlin/com/gestaobem/hy300remote/
   Swipe.kt              # wheel delta → vertical ADB swipe plan
   Preview.kt            # 500 ms fallback interval, in-flight lock, status copy, data URL
   PreviewStream.kt      # stream URL/constants, /stream/preview client and shared reply validation
-  AudioStream.kt        # /stream/audio URL/constants (mono 48 kHz s16le) and client
+  AudioStream.kt        # /stream/audio URL/constants (stereo 48 kHz s16le) and client
   HttpStreamTransport.kt# loopback GET stream (x-frame dims, abort on close)
   H264NalSplitter.kt    # Annex B chunk splitter that emits complete NAL units
   RetryGate.kt          # 5 s attempt gate for bridge start and stream retries
@@ -122,7 +122,7 @@ app/src/main/kotlin/com/gestaobem/hy300remoto/kotlin/
   MainActivity.kt            # lifecycle, boot, executors, mouse/volume coalescing, TextureView + canvas layering
   PreviewCoordinator.kt      # stream lifecycle/retry, live power poll, fallback frame loop and bitmap decode
   PreviewStreamPlayer.kt     # MediaCodec H.264 decoder feeding the TextureView surface
-  AudioStreamPlayer.kt       # AudioTrack PCM mono 48 kHz player fed by GET /stream/audio
+  AudioStreamPlayer.kt       # AudioTrack PCM stereo 48 kHz player fed by GET /stream/audio
   SoundCoordinator.kt        # sound stream lifecycle, 5 s retry gate and error reporting
   BridgeLauncher.kt          # Termux RUN_COMMAND intent that starts the local bridge
   RemoteView.kt              # state, layout, touch, scroll, slider drag, mouse gesture, preview viewport callback

@@ -4,7 +4,7 @@ Native Kotlin Android remote for the HY300 projector. Pure Kotlin `core/` (TDD w
 
 - Canvas-drawn `app/` UI. No Gradle, AndroidX, Compose, or WebView. The app talks to the local Termux
   HTTP bridge from `produtos/hy300-remoto` (`http://127.0.0.1:18770`, `POST /invoke/<cmd>`,
-  `GET /stream/preview` H.264 and `GET /stream/audio` PCM mono 48 kHz).
+  `GET /stream/preview` H.264 and `GET /stream/audio` PCM stereo 48 kHz).
 
 ## Commands
 
@@ -55,7 +55,7 @@ Native Kotlin Android remote for the HY300 projector. Pure Kotlin `core/` (TDD w
   - `PreviewStreamPlayer.kt` — `MediaCodec` H.264 decoder fed by `H264NalSplitter` into the TextureView
     surface; first rendered frame flips `liveVideo`.
   - `AudioStreamPlayer.kt` — `AudioTrack` (`USAGE_MEDIA`/`CONTENT_TYPE_MUSIC`, `MODE_STREAM`, PCM 16-bit
-    mono 48 kHz) fed by `GET /stream/audio`; closing stops the stream.
+    stereo 48 kHz) fed by `GET /stream/audio`; closing stops the stream.
   - `SoundCoordinator.kt` — sound stream lifecycle, 5 s retry gate, error reporting and bridge-ready restart.
   - `BridgeLauncher.kt` — Termux `RUN_COMMAND` intent (`com.termux.app.RunCommandService`, background) and
     `com.termux.permission.RUN_COMMAND` runtime request.
@@ -86,8 +86,8 @@ Native Kotlin Android remote for the HY300 projector. Pure Kotlin `core/` (TDD w
   `preview desligado`, exits mouse gesture and ignores taps on the visor; on resets the stream gate and
   restarts the stream. Other controls/status keep working with the preview off.
 - Sound (`sound_toggle`, "Som do projetor" row between Preview and Toque, green switch, default off) is
-  independent from the preview: flips `state.soundOn`, starts/stops `GET /stream/audio` (PCM mono s16le
-  48 kHz, `audio/L16`, server downmixes `REMOTE_SUBMIX` stereo and injects silence when the projector is
+  independent from the preview: flips `state.soundOn`, starts/stops `GET /stream/audio` (PCM stereo s16le
+  48 kHz, `audio/L16`, server passes `REMOTE_SUBMIX` stereo through and injects silence when the projector is
   quiet) into an `AudioTrack`. First bytes take ~4.5 s (the bridge's `app_process` boot) within the 10 s
   read timeout; failures show the error status and retry every 5 s, and the stream restarts on resume or
   when the bridge becomes ready.
