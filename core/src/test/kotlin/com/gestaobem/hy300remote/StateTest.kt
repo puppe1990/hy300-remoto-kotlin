@@ -21,6 +21,19 @@ class StateTest {
     assertEquals(HY300_SCREEN, state.screen)
     assertEquals("conectando…", state.statusText())
     assertFalse(state.mouseOn)
+    assertFalse(state.liveVideo)
+  }
+
+  @Test
+  fun liveVideoFlagTogglesWithoutDroppingOtherState() {
+    val base = RemoteState().withVolume(7).withHost("192.168.15.7:3268")
+    val live = base.withLiveVideo(true)
+    assertTrue(live.liveVideo)
+    assertEquals(7, live.volume)
+    assertEquals("192.168.15.7:3268", live.host)
+    val back = live.withLiveVideo(false)
+    assertFalse(back.liveVideo)
+    assertEquals(base, back)
   }
 
   @Test

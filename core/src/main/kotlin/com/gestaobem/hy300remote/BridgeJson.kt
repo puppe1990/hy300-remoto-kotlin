@@ -59,6 +59,14 @@ fun parseStringResponse(body: String): String {
     ?: throw IllegalArgumentException("resposta ${JSONObject.quote(text)} não é texto")
 }
 
+fun parsePowerResponse(body: String): String {
+  val power = parseStringResponse(body)
+  if (power != "on" && power != "off") {
+    throw IllegalArgumentException("power ${JSONObject.quote(power)} não é on|off")
+  }
+  return power
+}
+
 fun parsePreviewFrameResponse(body: String): PreviewFrame {
   val text = body.trim()
   val obj = parseJsonObject(text)

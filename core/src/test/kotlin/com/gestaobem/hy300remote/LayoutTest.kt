@@ -43,6 +43,22 @@ class LayoutTest {
   }
 
   @Test
+  fun previewViewportFollowsScrollAndClampsToContent() {
+    val layout = computeRemoteLayout(411f, 300f)
+    assertTrue(layout.maxScroll > 0f)
+    assertEquals(layout.preview, previewViewport(layout, 0f))
+    val offset = 40f
+    val scrolled = previewViewport(layout, offset)
+    assertEquals(layout.preview.left, scrolled.left, 0.001f)
+    assertEquals(layout.preview.right, scrolled.right, 0.001f)
+    assertEquals(layout.preview.top - offset, scrolled.top, 0.001f)
+    assertEquals(layout.preview.bottom - offset, scrolled.bottom, 0.001f)
+    val clamped = previewViewport(layout, 10_000f)
+    assertEquals(layout.preview.top - layout.maxScroll, clamped.top, 0.001f)
+    assertEquals(layout.preview, previewViewport(layout, -25f))
+  }
+
+  @Test
   fun everyButtonCenterHitsItsOwnId() {
     val layout = computeRemoteLayout(411f, 845f)
     for (id in expectedIds) {

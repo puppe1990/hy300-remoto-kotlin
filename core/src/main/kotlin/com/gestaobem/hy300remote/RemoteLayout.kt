@@ -47,6 +47,15 @@ data class RemoteLayout(
   fun scrollFor(offset: Float): Float = offset.coerceIn(0f, maxScroll)
 }
 
+fun previewViewport(
+  layout: RemoteLayout,
+  scrollOffset: Float,
+): LayoutBox {
+  val box = layout.preview
+  val scroll = layout.scrollFor(scrollOffset)
+  return LayoutBox(box.left, box.top - scroll, box.right, box.bottom - scroll)
+}
+
 private const val SIDE_PAD = 16f
 private const val MAX_CONTENT_WIDTH = 620f
 private const val PAD_PAD = 10f

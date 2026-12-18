@@ -2,35 +2,39 @@ package com.gestaobem.hy300remoto.kotlin
 
 import android.app.Activity
 import android.content.pm.PackageManager
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
+import android.graphics.Outline
+import android.graphics.SurfaceTexture
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
-import android.util.Base64
+import android.view.TextureView
+import android.view.View
+import android.view.ViewOutlineProvider
 import android.view.WindowManager
+import android.widget.FrameLayout
 import com.gestaobem.hy300remote.BRIDGE_LOOPBACK_URL
+import com.gestaobem.hy300remote.BRIDGE_START_RETRY_MS
 import com.gestaobem.hy300remote.BridgeClient
-import com.gestaobem.hy300remote.BridgeError
-import com.gestaobem.hy300remote.BridgeStartGate
 import com.gestaobem.hy300remote.HostParse
 import com.gestaobem.hy300remote.HttpBridgeTransport
-import com.gestaobem.hy300remote.InFlightLock
+import com.gestaobem.hy300remote.HttpStreamTransport
+import com.gestaobem.hy300remote.LayoutBox
 import com.gestaobem.hy300remote.MOUSE_COALESCE_MS
 import com.gestaobem.hy300remote.MouseAction
 import com.gestaobem.hy300remote.MouseEvent
-import com.gestaobem.hy300remote.PREVIEW_INTERVAL_MS
-import com.gestaobem.hy300remote.PreviewFrame
+import com.gestaobem.hy300remote.PreviewStreamClient
 import com.gestaobem.hy300remote.RemoteIntent
 import com.gestaobem.hy300remote.RemoteState
+import com.gestaobem.hy300remote.RetryGate
 import com.gestaobem.hy300remote.StatusKind
+import com.gestaobem.hy300remote.bridgeErrorText
 import com.gestaobem.hy300remote.clampVolume
-import com.gestaobem.hy300remote.dataUrlPayload
 import com.gestaobem.hy300remote.intentForPad
 import com.gestaobem.hy300remote.parseHost
 import com.gestaobem.hy300remote.shouldSkipDuplicateMove
 import java.util.concurrent.Executors
+import kotlin.math.roundToInt
 
 private const val VOLUME_COALESCE_MS = 50L
 private const val DISCOVERY_RETRY_MS = 5_000L
@@ -38,15 +42,16 @@ private const val REQUEST_RUN_COMMAND = 1
 
 class MainActivity : Activity() {
   private lateinit var view: RemoteView
+  private lateinit var previewVideo: TextureView
+  private lateinit var preview: PreviewCoordinator
   private val bridge = BridgeClient(BRIDGE_LOOPBACK_URL, HttpBridgeTransport())
+  private val streamClient = PreviewStreamClient(BRIDGE_LOOPBACK_URL, HttpStreamTransport())
   private val bridgeLauncher = BridgeLauncher(this)
-  private val startGate = BridgeStartGate()
+  private val startGate = RetryGate(BRIDGE_START_RETRY_MS)
   private val commandExecutor = Executors.newSingleThreadExecutor()
   private val previewExecutor = Executors.newSingleThreadExecutor()
   private val mainHandler = Handler(Looper.getMainLooper())
-  private val previewLock = InFlightLock()
   private var state = RemoteState()
-  private var previewLoopRunning = false
   private var lastSentMouse: MouseEvent? = null
   private var pendingMove: MouseEvent? = null
   private var mouseTimerScheduled = false
@@ -58,19 +63,13 @@ class MainActivity : Activity() {
 
   private val mouseFlush = Runnable { flushMouseMove() }
   private val volumeFlush = Runnable { flushVolume() }
-  private val previewLoop =
-    object : Runnable {
-      override fun run() {
-        refreshPreview()
-        if (previewLoopRunning) mainHandler.postDelayed(this, PREVIEW_INTERVAL_MS)
-      }
-    }
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     window.statusBarColor = BG
     window.navigationBarColor = BG
     window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    previewVideo = createPreviewVideo()
     view =
       RemoteView(this).apply {
         state = this@MainActivity.state
@@ -80,10 +79,81 @@ class MainActivity : Activity() {
         onVolumeIndex = ::queueVolume
         onVolumeCommit = ::commitVolume
         onHostClick = ::openHostDialog
+        onPreviewViewport = ::placePreviewVideo
       }
-    setContentView(view)
+    preview =
+      PreviewCoordinator(
+        bridge = bridge,
+        streamClient = streamClient,
+        commandExecutor = commandExecutor,
+        previewExecutor = previewExecutor,
+        mainHandler = mainHandler,
+        isLiveVideo = { state.liveVideo },
+        mutate = ::mutate,
+        onBitmap = { bitmap -> view.previewBitmap = bitmap },
+        onBridgeTrouble = ::handleBridgeTrouble,
+      )
+    val root = FrameLayout(this).apply { setBackgroundColor(BG) }
+    root.addView(previewVideo, FrameLayout.LayoutParams(1, 1))
+    root.addView(
+      view,
+      FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT),
+    )
+    setContentView(root)
     requestBridgePermissionIfNeeded()
     boot()
+  }
+
+  private fun createPreviewVideo(): TextureView =
+    TextureView(this).apply {
+      val radius = PREVIEW_RADIUS * resources.displayMetrics.density
+      outlineProvider =
+        object : ViewOutlineProvider() {
+          override fun getOutline(
+            view: View,
+            outline: Outline,
+          ) {
+            outline.setRoundRect(0, 0, view.width, view.height, radius)
+          }
+        }
+      clipToOutline = true
+      surfaceTextureListener =
+        object : TextureView.SurfaceTextureListener {
+          override fun onSurfaceTextureAvailable(
+            surface: SurfaceTexture,
+            width: Int,
+            height: Int,
+          ) {
+            preview.onSurfaceAvailable(surface)
+          }
+
+          override fun onSurfaceTextureSizeChanged(
+            surface: SurfaceTexture,
+            width: Int,
+            height: Int,
+          ) {}
+
+          override fun onSurfaceTextureDestroyed(surface: SurfaceTexture): Boolean {
+            preview.onSurfaceDestroyed()
+            return true
+          }
+
+          override fun onSurfaceTextureUpdated(surface: SurfaceTexture) {}
+        }
+    }
+
+  private fun placePreviewVideo(box: LayoutBox) {
+    val density = resources.displayMetrics.density
+    val widthPx = (box.width * density).roundToInt().coerceAtLeast(1)
+    val heightPx = (box.height * density).roundToInt().coerceAtLeast(1)
+    val params = previewVideo.layoutParams as FrameLayout.LayoutParams
+    if (params.width != widthPx || params.height != heightPx) {
+      params.width = widthPx
+      params.height = heightPx
+      previewVideo.layoutParams = params
+    }
+    previewVideo.translationX = box.left * density
+    previewVideo.translationY = box.top * density
   }
 
   override fun onRequestPermissionsResult(
@@ -99,19 +169,17 @@ class MainActivity : Activity() {
 
   override fun onResume() {
     super.onResume()
-    previewLoopRunning = true
-    mainHandler.removeCallbacks(previewLoop)
-    mainHandler.postDelayed(previewLoop, PREVIEW_INTERVAL_MS)
+    preview.onResume()
   }
 
   override fun onPause() {
-    previewLoopRunning = false
-    mainHandler.removeCallbacks(previewLoop)
+    preview.onPause()
     super.onPause()
   }
 
   override fun onDestroy() {
     mainHandler.removeCallbacksAndMessages(null)
+    preview.onPause()
     commandExecutor.shutdownNow()
     previewExecutor.shutdownNow()
     super.onDestroy()
@@ -135,39 +203,11 @@ class MainActivity : Activity() {
             mutate { it.withVolume(volume) }
           }
         }
-        mainHandler.post { refreshPreview() }
+        mainHandler.post { preview.onBridgeReady() }
       } catch (err: Exception) {
         postError(err)
       } finally {
         mainHandler.post { discoveryInFlight = false }
-      }
-    }
-  }
-
-  private fun refreshPreview() {
-    if (!previewLock.tryAcquire()) return
-    previewExecutor.execute {
-      var frame: PreviewFrame? = null
-      var bitmap: Bitmap? = null
-      var failure: Exception? = null
-      try {
-        val fetched = bridge.previewFrame()
-        frame = fetched
-        bitmap = decodeFrameBitmap(fetched.dataUrl)
-      } catch (err: Exception) {
-        failure = err
-      }
-      mainHandler.post {
-        val gotFrame = frame
-        if (gotFrame != null) {
-          mutate { it.withFrame(gotFrame) }
-          if (bitmap != null) view.previewBitmap = bitmap
-        } else if (failure != null) {
-          mutate { it.withStatus(StatusKind.ERROR, errorText(failure)) }
-          tryStartBridge()
-          requestDiscovery()
-        }
-        previewLock.release()
       }
     }
   }
@@ -184,25 +224,20 @@ class MainActivity : Activity() {
         mainHandler.post {
           discoveryInFlight = false
           mutate { it.withHost(host).withStatus(StatusKind.CONNECTING) }
-          refreshPreview()
+          preview.onBridgeReady()
         }
       } catch (err: Exception) {
         mainHandler.post {
           discoveryInFlight = false
-          mutate { it.withStatus(StatusKind.ERROR, errorText(err)) }
+          mutate { it.withStatus(StatusKind.ERROR, bridgeErrorText(err)) }
         }
       }
     }
   }
 
-  private fun decodeFrameBitmap(dataUrl: String): Bitmap? {
-    val payload = dataUrlPayload(dataUrl) ?: return null
-    return try {
-      val bytes = Base64.decode(payload, Base64.DEFAULT)
-      BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-    } catch (_: Exception) {
-      null
-    }
+  private fun handleBridgeTrouble() {
+    tryStartBridge()
+    requestDiscovery()
   }
 
   private fun handleTap(
@@ -402,7 +437,7 @@ class MainActivity : Activity() {
             val saved = bridge.setHost(parsed.host)
             mainHandler.post { mutate { it.withHost(saved).withStatus(StatusKind.CONNECTING) } }
             bridge.connectHost()
-            mainHandler.post { refreshPreview() }
+            mainHandler.post { preview.restart() }
           } catch (err: Exception) {
             postError(err)
           }
@@ -417,7 +452,7 @@ class MainActivity : Activity() {
   }
 
   private fun postError(err: Exception) {
-    val detail = errorText(err)
+    val detail = bridgeErrorText(err)
     mainHandler.post {
       mutate { it.withStatus(StatusKind.ERROR, detail) }
       tryStartBridge()
@@ -440,7 +475,4 @@ class MainActivity : Activity() {
     if (!bridgeLauncher.termuxInstalled()) return
     requestPermissions(arrayOf(TERMUX_RUN_COMMAND_PERMISSION), REQUEST_RUN_COMMAND)
   }
-
-  private fun errorText(err: Exception): String =
-    (err as? BridgeError)?.message ?: err.message ?: err.javaClass.simpleName
 }

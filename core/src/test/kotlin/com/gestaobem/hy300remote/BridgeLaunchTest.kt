@@ -31,8 +31,8 @@ class BridgeLaunchTest {
   }
 
   @Test
-  fun startGateAllowsFirstAttemptAndThrottlesTheRest() {
-    val gate = BridgeStartGate()
+  fun retryGateAllowsFirstAttemptThrottlesAndResets() {
+    val gate = RetryGate(BRIDGE_START_RETRY_MS)
     val base = faker.random.nextInt(1_000, 50_000).toLong()
     assertTrue(gate.allow(base))
     assertFalse(gate.allow(base + 1))
@@ -40,5 +40,7 @@ class BridgeLaunchTest {
     assertTrue(gate.allow(base + BRIDGE_START_RETRY_MS))
     assertFalse(gate.allow(base + BRIDGE_START_RETRY_MS + 10))
     assertTrue(gate.allow(base + 2 * BRIDGE_START_RETRY_MS + 10))
+    gate.reset()
+    assertTrue(gate.allow(base + 2 * BRIDGE_START_RETRY_MS + 11))
   }
 }

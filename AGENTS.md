@@ -3,7 +3,8 @@
 Native Kotlin Android remote for the HY300 projector. Pure Kotlin `core/` (TDD with JUnit + kotlin-faker)
 
 - Canvas-drawn `app/` UI. No Gradle, AndroidX, Compose, or WebView. The app talks to the local Termux
-  HTTP bridge from `produtos/hy300-remoto` (`http://127.0.0.1:18770`, `POST /invoke/<cmd>`).
+  HTTP bridge from `produtos/hy300-remoto` (`http://127.0.0.1:18770`, `POST /invoke/<cmd>` and
+  `GET /stream/preview` H.264).
 
 ## Commands
 
@@ -40,16 +41,22 @@ Native Kotlin Android remote for the HY300 projector. Pure Kotlin `core/` (TDD w
 ## Structure
 
 - `core/src/main/kotlin/com/gestaobem/hy300remote/`: `Keys.kt`, `RemoteIntent.kt`, `Tap.kt`, `Host.kt`,
-  `Volume.kt`, `Brightness.kt`, `Lamp.kt`, `Power.kt`, `Mouse.kt`, `Swipe.kt`, `Preview.kt`, `RemoteLayout.kt`,
+  `Volume.kt`, `Brightness.kt`, `Lamp.kt`, `Power.kt`, `Mouse.kt`, `Swipe.kt`, `Preview.kt`,
+  `PreviewStream.kt`, `HttpStreamTransport.kt`, `H264NalSplitter.kt`, `RetryGate.kt`, `RemoteLayout.kt`,
   `RemoteState.kt`, `BridgeJson.kt`, `BridgeClient.kt`, `HttpBridgeTransport.kt`, `BridgeLaunch.kt`.
-- `core/src/test/kotlin/com/gestaobem/hy300remote/`: 16 JUnit test classes + `TestFaker.kt`.
+- `core/src/test/kotlin/com/gestaobem/hy300remote/`: 19 JUnit test classes + `TestFaker.kt`.
 - `app/src/main/kotlin/com/gestaobem/hy300remoto/kotlin/`:
-  - `MainActivity.kt` — lifecycle, boot, preview loop (500 ms, `InFlightLock`), command/preview executors,
-    mouse MOVE coalescing (50 ms) and volume slider coalescing (50 ms), reconnect on preview failure,
-    bridge auto-start via `RUN_COMMAND` on failure (5 s `BridgeStartGate`).
+  - `MainActivity.kt` — lifecycle, boot, command/preview executors, mouse MOVE coalescing (50 ms) and
+    volume slider coalescing (50 ms), reconnect on preview failure, bridge auto-start via `RUN_COMMAND`
+    on failure (5 s `RetryGate`), `TextureView` behind transparent-preview-hole `RemoteView`.
+  - `PreviewCoordinator.kt` — stream lifecycle/retry gate, `get_power` poll (1 s) while live, fallback
+    `preview_frame` loop (500 ms, `InFlightLock`) and base64 PNG bitmap decode.
+  - `PreviewStreamPlayer.kt` — `MediaCodec` H.264 decoder fed by `H264NalSplitter` into the TextureView
+    surface; first rendered frame flips `liveVideo`.
   - `BridgeLauncher.kt` — Termux `RUN_COMMAND` intent (`com.termux.app.RunCommandService`, background) and
     `com.termux.permission.RUN_COMMAND` runtime request.
-  - `RemoteView.kt` — state, layout, touch/scroll, slider drag, preview tap/mouse gesture, callbacks.
+  - `RemoteView.kt` — state, layout, touch/scroll, slider drag, preview tap/mouse gesture, callbacks,
+    preview viewport for placing the video surface.
   - `RemotePalette.kt`, `RemotePainting.kt`, `RemoteIcons.kt`, `RemoteChromePainting.kt`,
     `RemoteControlsPainting.kt`, `HostDialog.kt` — Canvas renderers and host editor.
 - Centralize colors in `RemotePalette.kt`; bridge URL/port constant in core `BridgeLaunch.kt`
@@ -62,8 +69,14 @@ Native Kotlin Android remote for the HY300 projector. Pure Kotlin `core/` (TDD w
 - Home is `send_home` (`am start -n com.lifetv.app/.CasaActivity`), not keyevent 3.
 - Volume is `cmd media_session volume --stream 3` (`send_volume` raise/lower, `set_volume` 0–15), not keyevent 24/25.
 - Brightness is `nudge_brightness` (persist.vendor.brightness.main 0–100 step 5 + testgamma), not keyevent.
-- Preview is raw `screencap` at 2 fps; `preview_frame` returns `{dataUrl, width, height, power}`; one frame
-  at a time (`InFlightLock`); failure keeps the last bitmap and re-runs `discover_host` (5 s throttle).
+- Preview: live H.264 from `GET /stream/preview` (640×360, `screenrecord --output-format=h264`, 2 Mbps,
+  restarted every 175 s by the bridge) decoded by `MediaCodec` into a `TextureView` positioned on the
+  preview box (video surface is clipped rounded and shows through a hole in `RemoteView`; `RemoteView`
+  stays on top for touch). Fallback is raw `screencap` at 2 fps: `preview_frame` returns
+  `{dataUrl, width, height, power}`, one frame at a time (`InFlightLock`); failure keeps the last bitmap
+  and re-runs `discover_host` (5 s throttle). Stream retries use a 5 s `RetryGate` and fall back to frame
+  polling while disconnected. Tap mapping keeps HY300 1280×720 (`state.screen` never takes the 640×360
+  stream size). Power status while streaming comes from `get_power` every 1 s.
 - Auto-discovery: boot calls `discover_host` (bridge tries the saved host first, then scans the local /24 on
   port 3268 and verifies `ro.product.model == rk3326_sgo`); the found host is saved to `host.json` and
   returned. Restart the bridge to load `scripts/remoto-web/discover.mjs` from `../hy300-remoto`.

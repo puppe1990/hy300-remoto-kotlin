@@ -6,6 +6,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.view.MotionEvent
 import android.view.View
+import com.gestaobem.hy300remote.LayoutBox
 import com.gestaobem.hy300remote.MouseAction
 import com.gestaobem.hy300remote.MouseEvent
 import com.gestaobem.hy300remote.PixelPoint
@@ -15,6 +16,7 @@ import com.gestaobem.hy300remote.RemoteState
 import com.gestaobem.hy300remote.computeRemoteLayout
 import com.gestaobem.hy300remote.mapTap
 import com.gestaobem.hy300remote.previewPointerIsPrimary
+import com.gestaobem.hy300remote.previewViewport
 import com.gestaobem.hy300remote.volumeIndexAtX
 
 class RemoteView(
@@ -40,6 +42,7 @@ class RemoteView(
   var onVolumeIndex: (Int) -> Unit = { _ -> }
   var onVolumeCommit: (Int) -> Unit = { _ -> }
   var onHostClick: () -> Unit = {}
+  var onPreviewViewport: (LayoutBox) -> Unit = {}
 
   internal val density = resources.displayMetrics.density
   internal val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
@@ -64,7 +67,6 @@ class RemoteView(
 
   init {
     isClickable = true
-    setBackgroundColor(BG)
   }
 
   override fun onSizeChanged(
@@ -77,6 +79,7 @@ class RemoteView(
     val next = computeRemoteLayout(w / density, h / density)
     layout = next
     scrollOffset = next.scrollFor(scrollOffset)
+    notifyPreviewViewport()
     invalidate()
   }
 
@@ -85,8 +88,8 @@ class RemoteView(
     scrollOffset = current.scrollFor(scrollOffset)
     canvas.save()
     canvas.scale(density, density)
-    fillPaint.color = BG
-    canvas.drawRect(0f, 0f, current.width, current.height, fillPaint)
+    val hole = if (state.liveVideo) previewViewport(current, scrollOffset) else null
+    drawScreenBackground(canvas, current, hole)
     canvas.translate(0f, -scrollOffset)
     drawHeader(canvas, current, state)
     drawPreview(canvas, current, state, previewBitmap)
@@ -94,6 +97,11 @@ class RemoteView(
     drawHostRow(canvas, current, state)
     drawHint(canvas, current)
     canvas.restore()
+  }
+
+  private fun notifyPreviewViewport() {
+    val current = layout ?: return
+    onPreviewViewport(previewViewport(current, scrollOffset))
   }
 
   override fun onTouchEvent(event: MotionEvent): Boolean {
@@ -181,6 +189,7 @@ class RemoteView(
     if (scrollDragging) {
       scrollOffset = current.scrollFor(scrollOffset - (event.y - lastTouchY) / density)
       lastTouchY = event.y
+      notifyPreviewViewport()
       invalidate()
       return true
     }

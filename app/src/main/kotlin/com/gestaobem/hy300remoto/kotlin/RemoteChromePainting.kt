@@ -10,6 +10,30 @@ import com.gestaobem.hy300remote.RemoteLayout
 import com.gestaobem.hy300remote.RemoteState
 import com.gestaobem.hy300remote.StatusKind
 
+internal fun RemoteView.drawScreenBackground(
+  canvas: Canvas,
+  layout: RemoteLayout,
+  hole: LayoutBox?,
+) {
+  fillPaint.color = BG
+  if (hole == null) {
+    canvas.drawRect(0f, 0f, layout.width, layout.height, fillPaint)
+    return
+  }
+  val path =
+    Path().apply {
+      fillType = Path.FillType.EVEN_ODD
+      addRect(RectF(0f, 0f, layout.width, layout.height), Path.Direction.CW)
+      addRoundRect(
+        RectF(hole.left, hole.top, hole.right, hole.bottom),
+        PREVIEW_RADIUS,
+        PREVIEW_RADIUS,
+        Path.Direction.CW,
+      )
+    }
+  canvas.drawPath(path, fillPaint)
+}
+
 internal fun RemoteView.drawHeader(
   canvas: Canvas,
   layout: RemoteLayout,
@@ -63,28 +87,38 @@ internal fun RemoteView.drawPreview(
   bitmap: Bitmap?,
 ) {
   val box = layout.preview
-  drawBox(canvas, box, 14f, SCREEN_BG)
-  if (bitmap != null && bitmap.width > 0 && bitmap.height > 0) {
-    drawPreviewBitmap(canvas, box, bitmap)
-  } else {
-    val label =
-      when (state.status) {
-        StatusKind.CONNECTING -> "conectando…"
-        StatusKind.OFF -> "desligado"
-        else -> "sem sinal"
-      }
-    drawLabel(
-      canvas,
-      label,
-      (box.left + box.right) / 2f,
-      (box.top + box.bottom) / 2f + 4.5f,
-      13f,
-      INK_DIM,
-      align = Paint.Align.CENTER,
-    )
+  if (!state.liveVideo) {
+    drawBox(canvas, box, PREVIEW_RADIUS, SCREEN_BG)
+    if (bitmap != null && bitmap.width > 0 && bitmap.height > 0) {
+      drawPreviewBitmap(canvas, box, bitmap)
+    } else {
+      drawPreviewPlaceholder(canvas, box, state)
+    }
   }
   val border = if (state.mouseOn) GOOD else LINE_STRONG
-  drawBox(canvas, box, 14f, null, border, if (state.mouseOn) 2f else 1f)
+  drawBox(canvas, box, PREVIEW_RADIUS, null, border, if (state.mouseOn) 2f else 1f)
+}
+
+private fun RemoteView.drawPreviewPlaceholder(
+  canvas: Canvas,
+  box: LayoutBox,
+  state: RemoteState,
+) {
+  val label =
+    when (state.status) {
+      StatusKind.CONNECTING -> "conectando…"
+      StatusKind.OFF -> "desligado"
+      else -> "sem sinal"
+    }
+  drawLabel(
+    canvas,
+    label,
+    (box.left + box.right) / 2f,
+    (box.top + box.bottom) / 2f + 4.5f,
+    13f,
+    INK_DIM,
+    align = Paint.Align.CENTER,
+  )
 }
 
 private fun RemoteView.drawPreviewBitmap(
@@ -93,7 +127,10 @@ private fun RemoteView.drawPreviewBitmap(
   bitmap: Bitmap,
 ) {
   canvas.save()
-  val clip = Path().apply { addRoundRect(RectF(box.left, box.top, box.right, box.bottom), 14f, 14f, Path.Direction.CW) }
+  val clip =
+    Path().apply {
+      addRoundRect(RectF(box.left, box.top, box.right, box.bottom), PREVIEW_RADIUS, PREVIEW_RADIUS, Path.Direction.CW)
+    }
   canvas.clipPath(clip)
   val scale = minOf(box.width / bitmap.width, box.height / bitmap.height)
   val drawW = bitmap.width * scale

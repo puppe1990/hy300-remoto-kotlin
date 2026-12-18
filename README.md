@@ -9,8 +9,11 @@ to the local Termux HTTP bridge (`127.0.0.1:18770`, `POST /invoke/<cmd>`).
 
 ## Features
 
-- Live 16:9 preview (2 fps, screencap every 500 ms) with power state in the status pill
-  (`conectando…`, `ligado`, `desligado`, `sem conexão`, `falhou: …`).
+- Live 16:9 preview: H.264 stream from the bridge (`GET /stream/preview`, 640×360 via `screenrecord`)
+  decoded with `MediaCodec` into a `TextureView`; falls back to the 2 fps `screencap` frame polling
+  (`preview_frame`) when the stream fails, retrying every 5 s. Power state in the status pill
+  (`conectando…`, `ligado`, `desligado`, `sem conexão`, `falhou: …`) is refreshed by `get_power` polling
+  (1 s) while streaming.
 - Bridge auto-start inside the app: requests Termux `RUN_COMMAND` permission on first launch and, whenever
   the loopback bridge is unreachable, sends `com.termux.RUN_COMMAND` to `RunCommandService` (background,
   idempotent health check, `setsid node …` in `../hy300-remoto`) with a 5 s retry gate. No shell script needed.
@@ -34,7 +37,7 @@ and add layout, state, bridge JSON/HTTP, client error paths and a local-socket H
 Tests never talk to the projector or the bridge.
 
 ```bash
-npm test                 # compiles core + tests and runs 72 JUnit tests
+npm test                 # compiles core + tests and runs 88 JUnit tests
 ./scripts/build-apk.sh   # kotlinc + aapt2 + d8 + apksigner → build/hy300-remoto.apk
 npm run ci               # format:check + lint + test
 ```
@@ -51,8 +54,8 @@ node scripts/remoto-web/start.mjs --bind 127.0.0.1 --port 18770
 ```
 
 The bridge owns the ADB connection to the HY300 (`192.168.15.7:3268` currently) and executes all
-projector commands. Restart the bridge after updating `hy300-remoto` so it exposes `discover_host`
-(`scripts/remoto-web/discover.mjs`). The app connects with `Proxy.NO_PROXY`, so a global `http_proxy`
+projector commands. Restart the bridge after updating `hy300-remoto` so it exposes `discover_host`,
+`GET /stream/preview` and `get_power`. The app connects with `Proxy.NO_PROXY`, so a global `http_proxy`
 set by the old WebView watcher cannot hijack loopback traffic. The app package is
 `com.gestaobem.hy300remoto.kotlin`, installed side by side with the old WebView app
 (`com.gestaobem.hy300remoto`).
@@ -75,7 +78,7 @@ bridge.
 
 - `npm run format:check` — Prettier for Markdown, JSON and YAML (Kotlin/XML/shell are excluded in `.prettierignore`).
 - `npm run lint` — ktlint 1.5 (`ktlint-cli-all.jar` in `.tools/`, 2-space rules from `.editorconfig`).
-- `npm test` — compiles the core and runs the 72 JUnit tests.
+- `npm test` — compiles the core and runs the 88 JUnit tests.
 - Pre-commit (Husky): `.husky/pre-commit` runs lint, format:check and tests; `npm install` installs the hook.
 - GitHub Actions (`.github/workflows/ci.yml`): Node 22 + Java 17 + Kotlin 2.5.0, `npm ci` and the same gate on pushes/PRs to `main`.
 
@@ -93,23 +96,29 @@ core/src/main/kotlin/com/gestaobem/hy300remote/
   Power.kt              # GlobalActions focus, combine/next power
   Mouse.kt              # MOVE/DOWN/UP tokens, duplicate-move skip
   Swipe.kt              # wheel delta → vertical ADB swipe plan
-  Preview.kt            # 500 ms interval, in-flight lock, status copy, data URL
-  RemoteLayout.kt       # pure dp layout + button hit boxes + slider geometry
-  RemoteState.kt        # immutable state and frame/status transitions
+  Preview.kt            # 500 ms fallback interval, in-flight lock, status copy, data URL
+  PreviewStream.kt      # stream URL/constants, /stream/preview client and metadata
+  HttpStreamTransport.kt# loopback GET stream (x-frame dims, abort on close)
+  H264NalSplitter.kt    # Annex B chunk splitter that emits complete NAL units
+  RetryGate.kt          # 5 s attempt gate for bridge start and stream retries
+  RemoteLayout.kt       # pure dp layout + button hit boxes + slider geometry + preview viewport
+  RemoteState.kt        # immutable state and frame/status/live-video transitions
   BridgeJson.kt         # invoke URL/body encoders and response parsers
-  BridgeClient.kt       # typed bridge contract (get_host, send_key, preview_frame, …)
+  BridgeClient.kt       # typed bridge contract (get_host, send_key, preview_frame, get_power, …)
   HttpBridgeTransport.kt# HttpURLConnection client on loopback (Proxy.NO_PROXY)
-  BridgeLaunch.kt       # Termux RUN_COMMAND bridge auto-start command and 5 s start gate
+  BridgeLaunch.kt       # Termux RUN_COMMAND bridge auto-start command
 core/src/test/kotlin/com/gestaobem/hy300remote/
-  16 *Test.kt classes + TestFaker.kt (kotlin-faker seeds)
+  19 *Test.kt classes + TestFaker.kt (kotlin-faker seeds)
 app/src/main/kotlin/com/gestaobem/hy300remoto/kotlin/
-  MainActivity.kt            # lifecycle, boot, preview loop, executors, mouse/volume coalescing
+  MainActivity.kt            # lifecycle, boot, executors, mouse/volume coalescing, TextureView + canvas layering
+  PreviewCoordinator.kt      # stream lifecycle/retry, live power poll, fallback frame loop and bitmap decode
+  PreviewStreamPlayer.kt     # MediaCodec H.264 decoder feeding the TextureView surface
   BridgeLauncher.kt          # Termux RUN_COMMAND intent that starts the local bridge
-  RemoteView.kt              # state, layout, touch, scroll, slider drag, mouse gesture
+  RemoteView.kt              # state, layout, touch, scroll, slider drag, mouse gesture, preview viewport callback
   RemotePalette.kt           # colors and layout constants
   RemotePainting.kt          # box/text/key/icon-label primitives
   RemoteIcons.kt             # Canvas icons (arrows, back, home, power, speaker, sun, screen, mouse)
-  RemoteChromePainting.kt    # header, preview bitmap, host row, hint
+  RemoteChromePainting.kt    # header, background hole, preview fallback bitmap, host row, hint
   RemoteControlsPainting.kt  # pad card, D-pad, transport, volume/brightness/screen/pointer
   HostDialog.kt              # host editor dialog with validation error
 app/src/main/res/…           # icon and app name
