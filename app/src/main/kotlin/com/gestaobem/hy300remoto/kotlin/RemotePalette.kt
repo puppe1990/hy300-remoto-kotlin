@@ -14,3 +14,4 @@ internal const val ACCENT_INK = 0xFF1A1009.toInt()
 internal const val GOOD = 0xFFA3D47F.toInt()
 internal const val WARN = 0xFFE0B07D.toInt()
 internal const val SCREEN_BG = 0xFF0C0A08.toInt()
+internal const val PREVIEW_RADIUS = 14f

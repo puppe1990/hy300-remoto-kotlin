@@ -9,6 +9,7 @@ data class RemoteState(
   val mouseOn: Boolean = false,
   val previewDataUrl: String? = null,
   val screen: ScreenSize = HY300_SCREEN,
+  val liveVideo: Boolean = false,
 ) {
   fun withStatus(
     kind: StatusKind,
@@ -22,6 +23,8 @@ data class RemoteState(
   fun withBrightness(value: Int): RemoteState = copy(brightness = clampBrightness(value))
 
   fun withMouse(on: Boolean): RemoteState = copy(mouseOn = on)
+
+  fun withLiveVideo(on: Boolean): RemoteState = copy(liveVideo = on)
 
   fun toggleMouse(): RemoteState = copy(mouseOn = !mouseOn)
 

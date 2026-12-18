@@ -172,6 +172,19 @@ class BridgeTest {
     transport.reply("\"off\"")
     assertEquals("off", client.togglePower())
 
+    transport.reply("\"on\"")
+    assertEquals("on", client.getPower())
+    assertTrue(
+      transport.calls
+        .last()
+        .first
+        .endsWith("/invoke/get_power"),
+    )
+    transport.reply("\"${faker.randomAlpha()}\"")
+    val badPowerRead = assertThrows { client.getPower() }
+    assertTrue(badPowerRead.message!!.contains("get_power"))
+    assertTrue(badPowerRead.message!!.contains("power"))
+
     val dataUrl = PNG_DATA_PREFIX + faker.randomAlpha()
     transport.reply("{\"dataUrl\":\"$dataUrl\",\"width\":1280,\"height\":720,\"power\":\"on\"}")
     assertEquals(PreviewFrame(dataUrl, 1280, 720, "on"), client.previewFrame())
@@ -264,5 +277,9 @@ class BridgeTest {
   @Test
   fun bridgeErrorIsRuntimeException() {
     assertTrue(BridgeError("x") is RuntimeException)
+    assertEquals("x", bridgeErrorText(BridgeError("x")))
+    val plain = faker.randomAlpha()
+    assertEquals(plain, bridgeErrorText(IllegalStateException(plain)))
+    assertEquals("IllegalStateException", bridgeErrorText(IllegalStateException()))
   }
 }

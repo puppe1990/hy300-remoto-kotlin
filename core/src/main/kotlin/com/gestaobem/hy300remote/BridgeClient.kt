@@ -19,6 +19,8 @@ class BridgeError(
   cause: Throwable? = null,
 ) : RuntimeException(message, cause)
 
+fun bridgeErrorText(err: Exception): String = (err as? BridgeError)?.message ?: err.message ?: err.javaClass.simpleName
+
 class BridgeClient(
   private val baseUrl: String,
   private val transport: BridgeTransport,
@@ -87,13 +89,9 @@ class BridgeClient(
 
   fun setLamp(on: Boolean): Boolean = decode("set_lamp", mapOf("on" to on), ::parseBooleanResponse)
 
-  fun togglePower(): String {
-    val power = decode("toggle_power", null, ::parseStringResponse)
-    if (power != "on" && power != "off") {
-      throw BridgeError("toggle_power: potência ${JSONObject.quote(power)} não é on|off")
-    }
-    return power
-  }
+  fun togglePower(): String = decode("toggle_power", null, ::parsePowerResponse)
+
+  fun getPower(): String = decode("get_power", null, ::parsePowerResponse)
 
   fun previewFrame(): PreviewFrame = decode("preview_frame", null, ::parsePreviewFrameResponse)
 
