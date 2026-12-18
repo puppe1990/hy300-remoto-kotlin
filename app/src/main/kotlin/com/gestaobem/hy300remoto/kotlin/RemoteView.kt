@@ -25,8 +25,10 @@ class RemoteView(
   var state: RemoteState = RemoteState()
     set(value) {
       val previousMouse = field.mouseOn
+      val previousPreview = field.previewOn
       field = value
       if (previousMouse && !value.mouseOn) exitMouseGesture()
+      if (previousPreview && !value.previewOn) exitMouseGesture()
       invalidate()
     }
 
@@ -88,7 +90,7 @@ class RemoteView(
     scrollOffset = current.scrollFor(scrollOffset)
     canvas.save()
     canvas.scale(density, density)
-    val hole = if (state.liveVideo) previewViewport(current, scrollOffset) else null
+    val hole = if (state.liveVideo && state.previewOn) previewViewport(current, scrollOffset) else null
     drawScreenBackground(canvas, current, hole)
     canvas.translate(0f, -scrollOffset)
     drawHeader(canvas, current, state)
@@ -125,6 +127,7 @@ class RemoteView(
   ): Boolean {
     lastTouchY = event.y
     if (current.preview.contains(x, y)) {
+      if (!state.previewOn) return true
       handlePreviewDown(current, x, y)
       return true
     }

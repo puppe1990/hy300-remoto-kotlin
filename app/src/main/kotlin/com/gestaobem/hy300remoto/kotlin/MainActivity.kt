@@ -89,6 +89,7 @@ class MainActivity : Activity() {
         previewExecutor = previewExecutor,
         mainHandler = mainHandler,
         isLiveVideo = { state.liveVideo },
+        isPreviewOn = { state.previewOn },
         mutate = ::mutate,
         onBitmap = { bitmap -> view.previewBitmap = bitmap },
         onBridgeTrouble = ::handleBridgeTrouble,
@@ -250,9 +251,15 @@ class MainActivity : Activity() {
   private fun handleButton(id: String) {
     when (id) {
       "mouse_toggle" -> mutate { it.toggleMouse() }
+      "preview_toggle" -> togglePreview()
       "save" -> openHostDialog()
       else -> dispatchIntent(intentForPad(id) ?: return)
     }
+  }
+
+  private fun togglePreview() {
+    mutate { it.togglePreview() }
+    if (state.previewOn) preview.onPreviewEnabled() else preview.onPreviewDisabled()
   }
 
   private fun dispatchIntent(intent: RemoteIntent) {

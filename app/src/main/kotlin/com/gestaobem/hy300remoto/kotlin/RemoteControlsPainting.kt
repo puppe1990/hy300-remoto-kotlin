@@ -19,6 +19,7 @@ internal fun RemoteView.drawPadCard(
   drawVolume(canvas, layout, state)
   drawBrightness(canvas, layout, state)
   drawScreen(canvas, layout)
+  drawPreviewToggle(canvas, layout, state)
   drawPointer(canvas, layout, state)
 }
 
@@ -146,6 +147,33 @@ private fun RemoteView.drawScreen(
   )
   drawIconLabelButton(canvas, layout.button("lamp_off")!!, "lamp_off", "Tela off", RemoteIcon.SCREEN)
   drawIconLabelButton(canvas, layout.button("lamp_on")!!, "lamp_on", "Tela on", RemoteIcon.SCREEN)
+}
+
+private fun RemoteView.drawPreviewToggle(
+  canvas: Canvas,
+  layout: RemoteLayout,
+  state: RemoteState,
+) {
+  val group = layout.previewGroup
+  drawLabel(
+    canvas,
+    "Preview",
+    group.left,
+    (group.top + group.bottom) / 2f + 4f,
+    11f,
+    INK_DIM,
+    bold = true,
+    letterSpacing = 0.03f,
+  )
+  val box = layout.button("preview_toggle")!!
+  val on = state.previewOn
+  val stroke = if (on) GOOD else LINE
+  val ink = if (on) GOOD else INK
+  drawKey(canvas, box, "preview_toggle", stroke = stroke)
+  val cy = (box.top + box.bottom) / 2f
+  drawRemoteIcon(canvas, RemoteIcon.EYE, box.left + 20f, cy, 16f, ink)
+  drawLabel(canvas, "Preview da tela", box.left + 34f, cy + 4.2f, 12.5f, ink, bold = true)
+  drawModeSwitch(canvas, box.right - 12f - 32f, cy, on)
 }
 
 private fun RemoteView.drawPointer(

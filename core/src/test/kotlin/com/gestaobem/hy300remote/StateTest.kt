@@ -22,6 +22,19 @@ class StateTest {
     assertEquals("conectando…", state.statusText())
     assertFalse(state.mouseOn)
     assertFalse(state.liveVideo)
+    assertTrue(state.previewOn)
+  }
+
+  @Test
+  fun previewToggleFlipsWithoutDroppingState() {
+    val base = RemoteState().withVolume(4).withBrightness(65).withLiveVideo(true)
+    val off = base.togglePreview()
+    assertFalse(off.previewOn)
+    assertEquals(4, off.volume)
+    assertEquals(65, off.brightness)
+    assertTrue(off.togglePreview().previewOn)
+    assertFalse(base.withPreview(false).previewOn)
+    assertTrue(base.withPreview(false).withPreview(true).previewOn)
   }
 
   @Test
