@@ -87,9 +87,9 @@ internal fun RemoteView.drawPreview(
   bitmap: Bitmap?,
 ) {
   val box = layout.preview
-  if (!state.liveVideo) {
+  if (!state.liveVideo || !state.previewOn) {
     drawBox(canvas, box, PREVIEW_RADIUS, SCREEN_BG)
-    if (bitmap != null && bitmap.width > 0 && bitmap.height > 0) {
+    if (state.previewOn && bitmap != null && bitmap.width > 0 && bitmap.height > 0) {
       drawPreviewBitmap(canvas, box, bitmap)
     } else {
       drawPreviewPlaceholder(canvas, box, state)
@@ -105,9 +105,10 @@ private fun RemoteView.drawPreviewPlaceholder(
   state: RemoteState,
 ) {
   val label =
-    when (state.status) {
-      StatusKind.CONNECTING -> "conectando…"
-      StatusKind.OFF -> "desligado"
+    when {
+      !state.previewOn -> "preview desligado"
+      state.status == StatusKind.CONNECTING -> "conectando…"
+      state.status == StatusKind.OFF -> "desligado"
       else -> "sem sinal"
     }
   drawLabel(

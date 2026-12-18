@@ -30,6 +30,7 @@ class PreviewCoordinator(
   private val previewExecutor: Executor,
   private val mainHandler: Handler,
   private val isLiveVideo: () -> Boolean,
+  private val isPreviewOn: () -> Boolean,
   private val mutate: ((RemoteState) -> RemoteState) -> Unit,
   private val onBitmap: (Bitmap) -> Unit,
   private val onBridgeTrouble: () -> Unit,
@@ -86,7 +87,18 @@ class PreviewCoordinator(
     retryStream(force = true)
   }
 
+  fun onPreviewDisabled() {
+    stopStream()
+  }
+
+  fun onPreviewEnabled() {
+    streamGate.reset()
+    if (!running) return
+    retryStream(force = true)
+  }
+
   private fun tick() {
+    if (!isPreviewOn()) return
     if (isLiveVideo()) {
       pollPower()
     } else if (player == null) {
@@ -96,7 +108,7 @@ class PreviewCoordinator(
   }
 
   private fun retryStream(force: Boolean) {
-    if (!running || player != null) return
+    if (!running || !isPreviewOn() || player != null) return
     val texture = surfaceTexture ?: return
     val allowed = streamGate.allow(SystemClock.elapsedRealtime())
     if (!force && !allowed) return
@@ -166,7 +178,7 @@ class PreviewCoordinator(
         failure = err
       }
       mainHandler.post {
-        if (!isLiveVideo()) {
+        if (isPreviewOn() && !isLiveVideo()) {
           val gotFrame = frame
           if (gotFrame != null) {
             mutate { it.withFrame(gotFrame) }

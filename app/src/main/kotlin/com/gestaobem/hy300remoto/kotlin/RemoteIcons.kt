@@ -18,6 +18,7 @@ internal enum class RemoteIcon {
   SUN,
   SCREEN,
   MOUSE,
+  EYE,
 }
 
 private class IconMapper(
@@ -66,6 +67,7 @@ internal fun RemoteView.drawRemoteIcon(
     RemoteIcon.SUN -> drawSun(canvas, m, color)
     RemoteIcon.SCREEN -> drawScreen(canvas, m, color)
     RemoteIcon.MOUSE -> drawMouse(canvas, m, color)
+    RemoteIcon.EYE -> drawEye(canvas, m, color)
   }
 }
 
@@ -186,4 +188,22 @@ private fun RemoteView.drawMouse(
 ) {
   val p = m.path(5f to 3.5f, 19f to 11f, 13f to 12.8f, 10.4f to 18.6f, close = true)
   drawSingleLineIcon(canvas, p, color, m.strokeWidth)
+}
+
+private fun RemoteView.drawEye(
+  canvas: Canvas,
+  m: IconMapper,
+  color: Int,
+) {
+  val eye =
+    Path().apply {
+      moveTo(m.x(2.5f), m.y(12f))
+      quadTo(m.x(12f), m.y(4f), m.x(21.5f), m.y(12f))
+      quadTo(m.x(12f), m.y(20f), m.x(2.5f), m.y(12f))
+      close()
+    }
+  drawSingleLineIcon(canvas, eye, color, m.strokeWidth)
+  strokePaint.color = color
+  strokePaint.strokeWidth = m.strokeWidth
+  canvas.drawCircle(m.x(12f), m.y(12f), 3f * m.scale, strokePaint)
 }

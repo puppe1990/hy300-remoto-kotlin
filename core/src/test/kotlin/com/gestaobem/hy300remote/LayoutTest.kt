@@ -26,6 +26,7 @@ class LayoutTest {
       "lamp_off",
       "lamp_on",
       "mouse_toggle",
+      "preview_toggle",
       "save",
     )
 
@@ -40,6 +41,17 @@ class LayoutTest {
     assertTrue(layout.preview.bottom < layout.padGroup.top)
     assertTrue(layout.padGroup.bottom < layout.hostField.top)
     assertTrue(layout.hostField.bottom < layout.hint.top)
+  }
+
+  @Test
+  fun previewToggleRowSitsBetweenScreenAndPointer() {
+    val layout = computeRemoteLayout(411f, 845f)
+    assertTrue(layout.screenGroup.bottom < layout.previewGroup.top)
+    assertTrue(layout.previewGroup.bottom < layout.pointerGroup.top)
+    val box = layout.button("preview_toggle")!!
+    assertTrue(box.top >= layout.previewGroup.top && box.bottom <= layout.previewGroup.bottom)
+    assertEquals("preview_toggle", layout.hitButton((box.left + box.right) / 2f, (box.top + box.bottom) / 2f))
+    assertEquals(0f, layout.maxScroll)
   }
 
   @Test

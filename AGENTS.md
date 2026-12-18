@@ -77,6 +77,10 @@ Native Kotlin Android remote for the HY300 projector. Pure Kotlin `core/` (TDD w
   and re-runs `discover_host` (5 s throttle). Stream retries use a 5 s `RetryGate` and fall back to frame
   polling while disconnected. Tap mapping keeps HY300 1280×720 (`state.screen` never takes the 640×360
   stream size). Power status while streaming comes from `get_power` every 1 s.
+- Preview toggle (`preview_toggle`, "Preview da tela" row between Tela and Toque, green switch): flips
+  `state.previewOn`; off stops stream + fallback (encoder `screenrecord` dies on client close), paints
+  `preview desligado`, exits mouse gesture and ignores taps on the visor; on resets the stream gate and
+  restarts the stream. Other controls/status keep working with the preview off.
 - Auto-discovery: boot calls `discover_host` (bridge tries the saved host first, then scans the local /24 on
   port 3268 and verifies `ro.product.model == rk3326_sgo`); the found host is saved to `host.json` and
   returned. Restart the bridge to load `scripts/remoto-web/discover.mjs` from `../hy300-remoto`.

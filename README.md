@@ -14,6 +14,9 @@ to the local Termux HTTP bridge (`127.0.0.1:18770`, `POST /invoke/<cmd>`).
   (`preview_frame`) when the stream fails, retrying every 5 s. Power state in the status pill
   (`conectando…`, `ligado`, `desligado`, `sem conexão`, `falhou: …`) is refreshed by `get_power` polling
   (1 s) while streaming.
+- Preview toggle (`Preview da tela` row, green switch): turns the stream and frame fallback off (shows
+  `preview desligado`, stops `screenrecord` on the projector and ignores preview taps) and back on while
+  the rest of the controls and status keep working.
 - Bridge auto-start inside the app: requests Termux `RUN_COMMAND` permission on first launch and, whenever
   the loopback bridge is unreachable, sends `com.termux.RUN_COMMAND` to `RunCommandService` (background,
   idempotent health check, `setsid node …` in `../hy300-remoto`) with a 5 s retry gate. No shell script needed.
@@ -37,7 +40,7 @@ and add layout, state, bridge JSON/HTTP, client error paths and a local-socket H
 Tests never talk to the projector or the bridge.
 
 ```bash
-npm test                 # compiles core + tests and runs 88 JUnit tests
+npm test                 # compiles core + tests and runs 90 JUnit tests
 ./scripts/build-apk.sh   # kotlinc + aapt2 + d8 + apksigner → build/hy300-remoto.apk
 npm run ci               # format:check + lint + test
 ```
@@ -78,7 +81,7 @@ bridge.
 
 - `npm run format:check` — Prettier for Markdown, JSON and YAML (Kotlin/XML/shell are excluded in `.prettierignore`).
 - `npm run lint` — ktlint 1.5 (`ktlint-cli-all.jar` in `.tools/`, 2-space rules from `.editorconfig`).
-- `npm test` — compiles the core and runs the 88 JUnit tests.
+- `npm test` — compiles the core and runs the 90 JUnit tests.
 - Pre-commit (Husky): `.husky/pre-commit` runs lint, format:check and tests; `npm install` installs the hook.
 - GitHub Actions (`.github/workflows/ci.yml`): Node 22 + Java 17 + Kotlin 2.5.0, `npm ci` and the same gate on pushes/PRs to `main`.
 
