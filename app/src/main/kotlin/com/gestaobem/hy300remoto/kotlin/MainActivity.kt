@@ -1,15 +1,19 @@
 package com.gestaobem.hy300remoto.kotlin
 
 import android.app.Activity
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Base64
 import android.view.WindowManager
+import com.gestaobem.hy300remote.BRIDGE_LOOPBACK_URL
 import com.gestaobem.hy300remote.BridgeClient
 import com.gestaobem.hy300remote.BridgeError
+import com.gestaobem.hy300remote.BridgeStartGate
 import com.gestaobem.hy300remote.HostParse
 import com.gestaobem.hy300remote.HttpBridgeTransport
 import com.gestaobem.hy300remote.InFlightLock
@@ -28,13 +32,15 @@ import com.gestaobem.hy300remote.parseHost
 import com.gestaobem.hy300remote.shouldSkipDuplicateMove
 import java.util.concurrent.Executors
 
-private const val BRIDGE_BASE_URL = "http://127.0.0.1:18770"
 private const val VOLUME_COALESCE_MS = 50L
 private const val DISCOVERY_RETRY_MS = 5_000L
+private const val REQUEST_RUN_COMMAND = 1
 
 class MainActivity : Activity() {
   private lateinit var view: RemoteView
-  private val bridge = BridgeClient(BRIDGE_BASE_URL, HttpBridgeTransport())
+  private val bridge = BridgeClient(BRIDGE_LOOPBACK_URL, HttpBridgeTransport())
+  private val bridgeLauncher = BridgeLauncher(this)
+  private val startGate = BridgeStartGate()
   private val commandExecutor = Executors.newSingleThreadExecutor()
   private val previewExecutor = Executors.newSingleThreadExecutor()
   private val mainHandler = Handler(Looper.getMainLooper())
@@ -76,7 +82,19 @@ class MainActivity : Activity() {
         onHostClick = ::openHostDialog
       }
     setContentView(view)
+    requestBridgePermissionIfNeeded()
     boot()
+  }
+
+  override fun onRequestPermissionsResult(
+    requestCode: Int,
+    permissions: Array<out String>,
+    grantResults: IntArray,
+  ) {
+    super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+    if (requestCode != REQUEST_RUN_COMMAND) return
+    if (grantResults.firstOrNull() != PackageManager.PERMISSION_GRANTED) return
+    tryStartBridge()
   }
 
   override fun onResume() {
@@ -146,6 +164,7 @@ class MainActivity : Activity() {
           if (bitmap != null) view.previewBitmap = bitmap
         } else if (failure != null) {
           mutate { it.withStatus(StatusKind.ERROR, errorText(failure)) }
+          tryStartBridge()
           requestDiscovery()
         }
         previewLock.release()
@@ -399,7 +418,27 @@ class MainActivity : Activity() {
 
   private fun postError(err: Exception) {
     val detail = errorText(err)
-    mainHandler.post { mutate { it.withStatus(StatusKind.ERROR, detail) } }
+    mainHandler.post {
+      mutate { it.withStatus(StatusKind.ERROR, detail) }
+      tryStartBridge()
+    }
+  }
+
+  private fun tryStartBridge() {
+    if (!bridgeLauncher.canLaunch()) return
+    if (!startGate.allow(SystemClock.elapsedRealtime())) return
+    if (bridgeLauncher.launch()) kickDiscovery()
+  }
+
+  private fun kickDiscovery() {
+    lastDiscoveryAttemptMs = 0L
+    requestDiscovery()
+  }
+
+  private fun requestBridgePermissionIfNeeded() {
+    if (checkSelfPermission(TERMUX_RUN_COMMAND_PERMISSION) == PackageManager.PERMISSION_GRANTED) return
+    if (!bridgeLauncher.termuxInstalled()) return
+    requestPermissions(arrayOf(TERMUX_RUN_COMMAND_PERMISSION), REQUEST_RUN_COMMAND)
   }
 
   private fun errorText(err: Exception): String =
