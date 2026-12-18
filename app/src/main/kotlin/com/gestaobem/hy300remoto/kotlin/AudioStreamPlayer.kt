@@ -81,12 +81,12 @@ class AudioStreamPlayer(
 
   private fun createAudioTrack(): AudioTrack {
     val minBuffer =
-      AudioTrack.getMinBufferSize(AUDIO_RATE, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)
+      AudioTrack.getMinBufferSize(AUDIO_RATE, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_16BIT)
     val track =
       AudioTrack
         .Builder()
         .setAudioAttributes(mediaAudioAttributes())
-        .setAudioFormat(monoPcmFormat())
+        .setAudioFormat(stereoPcmFormat())
         .setBufferSizeInBytes(maxOf(minBuffer, AUDIO_TRACK_BUFFER_BYTES))
         .setTransferMode(AudioTrack.MODE_STREAM)
         .build()
@@ -111,10 +111,10 @@ private fun mediaAudioAttributes(): AudioAttributes =
     .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
     .build()
 
-private fun monoPcmFormat(): AudioFormat =
+private fun stereoPcmFormat(): AudioFormat =
   AudioFormat
     .Builder()
     .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
     .setSampleRate(AUDIO_RATE)
-    .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+    .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO)
     .build()
